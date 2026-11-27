@@ -959,7 +959,7 @@ namespace xo
                       "Start-Sleep -Milliseconds 400; ";
             }
             std::string script =
-                "$n='" + n + "'; $ok=$true; " + pre +
+                "$ErrorActionPreference='Stop'; $n='" + n + "'; $ok=$true; " + pre +
                 "Get-AppxPackage -AllUsers -Name $n | ForEach-Object { try { Remove-AppxPackage -Package $_.PackageFullName -AllUsers -ErrorAction Stop } "
                 "catch { $ok=$false; Write-Output ('ERR ' + $_.Exception.Message) } }; "
                 "Get-AppxProvisionedPackage -Online | Where-Object { $_.DisplayName -like $n } | ForEach-Object { "

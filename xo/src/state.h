@@ -142,7 +142,7 @@ namespace xo
     extern App g_app;
 
     // ---- UI navigation state (shared by the views and the screenshot scenes) ----------------
-    enum class View : uint8_t { Overview, Category, Toolkit, Preview, Activity, Settings, Search, Bench, Look };
+    enum class View : uint8_t { Overview, Category, Toolkit, Preview, Activity, Settings, Search, Bench, Look, Debloat };
     enum class Dialog : uint8_t { None, Review, Progress, Summary, UndoConfirm, Elevate, LookConsent };
 
     struct UiState

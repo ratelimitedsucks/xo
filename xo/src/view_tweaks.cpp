@@ -413,7 +413,7 @@ namespace views
         const Category c = g_ui.cat;
         std::vector<int> all, visible;
         for (size_t i = 0; i < g_app.rows.size(); i++)
-            if (g_app.rows[i].t->cat == c)
+            if (g_app.rows[i].t->cat == c && !(g_app.rows[i].t->flags & F_APP_PICK))
             {
                 all.push_back((int)i);
                 if (PassFilter(g_app.rows[i])) visible.push_back((int)i);
@@ -441,6 +441,30 @@ namespace views
             return y - p.y;
         };
         TweakList("##catlist", visible, a, b, S(30), false, header);
+    }
+
+    void DebloatPage(ImVec2 a, ImVec2 b)
+    {
+        std::vector<int> rows;
+        int selected = 0;
+        for (size_t i = 0; i < g_app.rows.size(); i++)
+        {
+            const Row& row = g_app.rows[i];
+            if (!(row.t->flags & F_APP_PICK) || row.state == State::NotApplicable) continue;
+            rows.push_back((int)i);
+            if (row.pending > 0) selected++;
+        }
+
+        auto header = [&](ImVec2 p, float width) {
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+            float y = PageTitle(dl, p, "", "Choose apps to remove",
+                "Stage individual apps, then review your selection. Removal affects all users and new profiles. Reinstall removed apps through the Store or winget.",
+                width);
+            Text(dl, FSemi, 13.0f, ImVec2(p.x, p.y + y + S(8)), P.mute,
+                 Fmt("%d selected", selected).c_str());
+            return y + S(40);
+        };
+        TweakList("##debloat", rows, a, b, S(30), false, header);
     }
 
     void SearchPage(ImVec2 a, ImVec2 b)

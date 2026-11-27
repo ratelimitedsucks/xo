@@ -184,6 +184,7 @@ namespace xo
             }
 
             int n = 0;
+            bool appxChanged = false;
             auto logfn = [&](const std::string& line) { LogMsg(LogLevel::Info, line); };
             for (auto& it : r.items)
             {
@@ -217,7 +218,7 @@ namespace xo
                     }
                 }
                 if (demo) SimulateCommandEffects(e, t, apply);
-                for (const Action& a : acts) if (a.op == Op::AppxRemove) { e.RefreshPackages(); break; }
+                for (const Action& a : acts) if (a.op == Op::AppxRemove) { e.RefreshPackages(); appxChanged = true; break; }
                 Event st; st.type = Event::StateE; st.idx = it.first;
                 st.st = e.Detect(t, &st.probes);
                 st.text = ok ? std::string() : (hardFail ? firstErr : firstBlock);
@@ -248,6 +249,7 @@ namespace xo
             }
             j.Close();
             e.applyForce = false;
+            if (appxChanged) Scan(e);  // refresh individual picks and grouped app rows together
             e.BroadcastSettingsChange();
             if (r.opt.restartExplorer && s.needExplorer && !s.cancelled && !demo)
             {
@@ -727,7 +729,7 @@ namespace xo
     {
         int n = 0, a = 0;
         for (const Row& r : rows)
-            if (r.t->cat == c && r.state != State::NotApplicable)
+            if (r.t->cat == c && !(r.t->flags & F_APP_PICK) && r.state != State::NotApplicable)
             {
                 n++;
                 if (Satisfied(r)) a++;

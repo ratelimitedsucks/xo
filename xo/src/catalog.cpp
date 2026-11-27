@@ -1,4 +1,5 @@
 #include "catalog.h"
+#include "catalog_dsl.h"
 #include "util.h"
 #include <map>
 #include <set>
@@ -85,6 +86,7 @@ namespace xo
 
     bool InPreset(const Tweak& t, const PresetInfo& p)
     {
+        if (t.flags & F_APP_PICK) return false;
         if (p.bit) return (t.presets & p.bit) != 0;
         return t.src == Source::XLiteImage || t.src == Source::XLiteSetup;
     }
@@ -96,12 +98,61 @@ namespace xo
         return nullptr;
     }
 
+    static void AddAppPicks(std::vector<Tweak>& catalog)
+    {
+        struct AppPick { const char* id; const char* label; const char* package; const char* purpose; uint32_t minBuild = 0; };
+        static constexpr AppPick apps[] = {
+            { "calculator", "Calculator", "Microsoft.WindowsCalculator", "Built-in calculator." },
+            { "camera", "Camera", "Microsoft.WindowsCamera", "Windows camera capture app." },
+            { "clipchamp", "Clipchamp", "Clipchamp.Clipchamp", "Microsoft's video editor." },
+            { "clock", "Clock", "Microsoft.WindowsAlarms", "Alarms, timers and focus sessions." },
+            { "feedback-hub", "Feedback Hub", "Microsoft.WindowsFeedbackHub", "Windows feedback and diagnostic reporting app." },
+            { "get-help", "Get Help", "Microsoft.GetHelp", "Windows help and guided troubleshooting." },
+            { "media-player", "Media Player", "Microsoft.ZuneMusic", "Media Player on Windows 11 or Groove Music on older installations." },
+            { "microsoft-365", "Microsoft 365 companion", "Microsoft.MicrosoftOfficeHub", "Microsoft 365 launcher. Installed desktop Office apps use separate packages." },
+            { "news", "Microsoft News", "Microsoft.BingNews", "Standalone Microsoft news app." },
+            { "notepad", "Notepad", "Microsoft.WindowsNotepad", "Store version of Notepad. File associations may need to be reset." },
+            { "outlook", "New Outlook", "Microsoft.OutlookForWindows", "New Outlook mail app. Check for local data before removing it." },
+            { "paint", "Paint", "Microsoft.Paint", "Store version of Paint." },
+            { "phone-link", "Phone Link", "Microsoft.YourPhone", "Phone pairing, calls and notifications from your phone." },
+            { "photos", "Photos", "Microsoft.Windows.Photos", "Windows photo viewer. Set another default photo app if needed." },
+            { "power-automate", "Power Automate", "Microsoft.PowerAutomateDesktop", "Microsoft desktop automation app." },
+            { "quick-assist", "Quick Assist", "MicrosoftCorporationII.QuickAssist", "Microsoft remote support app." },
+            { "snipping-tool", "Snipping Tool", "Microsoft.ScreenSketch", "Snipping Tool or Snip & Sketch. Win+Shift+S may stop working." },
+            { "solitaire", "Solitaire Collection", "Microsoft.MicrosoftSolitaireCollection", "Microsoft's Solitaire games." },
+            { "sound-recorder", "Sound Recorder", "Microsoft.WindowsSoundRecorder", "Built-in audio recording app." },
+            { "sticky-notes", "Sticky Notes", "Microsoft.MicrosoftStickyNotes", "Sticky Notes. Back up unsynced notes first." },
+            { "teams", "Microsoft Teams (Store)", "MSTeams", "Removes the MSTeams package when installed." },
+            { "terminal", "Windows Terminal", "Microsoft.WindowsTerminal", "Terminal app. Command Prompt and PowerShell are separate." },
+            { "todo", "Microsoft To Do", "Microsoft.Todos", "Microsoft task and list app." },
+            { "weather", "Microsoft Weather", "Microsoft.BingWeather", "Standalone weather app." },
+            { "widgets", "Windows 11 Widgets", "MicrosoftWindows.Client.WebExperience", "Removes Windows Web Experience Pack and its Widgets board.", 22000 },
+            { "xbox", "Xbox app", "Microsoft.GamingApp", "Xbox app used for Game Pass and the game library." },
+            { "xbox-console", "Xbox Console Companion", "Microsoft.XboxApp", "Legacy Xbox companion app found on some Windows 10 installations." },
+            { "xbox-game-bar", "Xbox Game Bar", "Microsoft.XboxGamingOverlay", "Game Bar overlays, shortcuts and capture." },
+        };
+        for (const AppPick& app : apps)
+        {
+            catalog.push_back({
+                .id = std::string("debloat-") + app.id,
+                .name = std::string("Remove ") + app.label,
+                .summary = app.purpose,
+                .details = std::string("Removes ") + app.package + " for all users and deprovisions it for new profiles.",
+                .warning = "Removal is one-way in XO. App data may be lost. Reinstall from the Store or winget if available.",
+                .cat = Category::Apps, .tier = Tier::Destructive, .src = Source::Community,
+                .flags = F_APP_PICK, .minBuild = app.minBuild,
+                .apply = { dsl::appx(app.package) },
+            });
+        }
+    }
+
     std::vector<Tweak> BuildCatalog()
     {
         std::vector<Tweak> c;
         c.reserve(256);
         add_xlite(c);
         add_extras(c);
+        AddAppPicks(c);
         return c;
     }
 

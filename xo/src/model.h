@@ -98,6 +98,7 @@ namespace xo
         F_REVERT_DELETES = 1u << 4,  // revert = delete every RegSet value in apply (typical for policies)
         F_SLOW           = 1u << 5,  // long-running (minutes); shows progress
         F_WIN11          = 1u << 6,  // Windows 11 only (build >= 22000)
+        F_APP_PICK       = 1u << 7,  // individual debloat option, only staged by direct selection
     };
 
     // Field order matters for C++20 designated initializers: keep catalog files in this order.

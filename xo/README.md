@@ -12,13 +12,17 @@ plus `dist\xo-cli.exe` for scripts.
 
 ## What it does
 
-- **160 tweaks** in 12 categories. Each entry shows the registry values, services, tasks or packages it
+- **189 tweaks** in 12 categories. Each entry shows the registry values, services, tasks or packages it
   changes, current values where available, and how to undo it. Build-specific tweaks are skipped in the GUI
   and CLI. On Windows 10, the X-Lite look preset can hide News and interests and the Cortana button.
 - **Switch-based staging**: flip switches, review, apply. Nothing changes until you confirm. Risky changes
   (Defender, SmartScreen, firewall, UAC, update blocking, deletions) need an explicit acknowledgement.
 - **Exact undo**: every apply session writes a journal of the *previous* value of everything it touched.
   Undo in *Activity* puts back what this PC had, not an assumed default. A restore point is made first.
+- **Debloat**. Choose from 28 individual app packages, then review the selected removals. Each removal
+  applies to all users and deprovisions the app for new profiles. Removed apps must be reinstalled
+  separately. The original grouped app controls remain in Apps. The per-app workflow was inspired by
+  [Oneclick](https://github.com/QuakedK/Oneclick).
 - **Presets**: Essentials (safe for everyone), Privacy, Performance, X-Lite look, X-Lite parity.
 - **Toolkit**: the two-way switches X-Lite ships as scripts (printing, firewall, updates, UAC, widgets, snap, ink).
 - **Desktop preview**. A schematic uses applied and staged tweaks to show changes to the taskbar, Start,
@@ -38,7 +42,8 @@ plus `dist\xo-cli.exe` for scripts.
 - **X-Lite look, one click**: XO downloads Everything (search), Open-Shell (classic dark Start menu) and
   ExplorerBlurMica (frosted Explorer) from their authors and verifies each file against a pinned SHA-256.
   It installs them silently, configures them with X-Lite's own settings (taken from the image) and restarts
-  Explorer once. **Remove what XO installed** takes them away again. Full spec: `docs/LOOK-TOOLS.md`.
+  Explorer once. The look preset also sets the legacy Command Prompt and console palette from the ISO.
+  **Remove what XO installed** takes them away again. Full spec: `docs/LOOK-TOOLS.md`.
 - **Fast, language-independent detection**: registry, Service Control Manager, Task Scheduler COM and WinRT
   PackageManager. No command output is parsed. A full scan takes well under a second.
 - **Five themes** (Carbon, Ember, Glacier, Crimson, Paper) plus 8 accents, UI scale, density and motion settings.
@@ -58,6 +63,7 @@ xo-cli --list  [--report cat.json]     catalog as JSON
 xo-cli --scan  [--report scan.json]    state of every tweak (read-only)
 xo-cli --apply essentials --dry-run    what would run
 xo-cli --apply telemetry,recall-off --report out.json     (elevated terminal)
+xo-cli --apply debloat-clipchamp,debloat-solitaire --dry-run
 xo-cli --revert telemetry
 xo-cli --undo last
 xo-cli --sandbox --apply xlite-full --yes                  (HKCU\Software\XO-Sandbox only)

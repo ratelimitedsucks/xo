@@ -142,6 +142,7 @@ namespace
     {
         auto want = [&](const char* n) { return only.empty() || only == "all" || only == n; };
         if (want("overview")) { ResetUi(); d.MouseAway(); d.Shot("01-overview"); }
+        if (want("debloat")) { ResetUi(); g_ui.view = View::Debloat; d.Shot("debloat"); }
         if (want("category"))
         {
             ResetUi(); g_ui.view = View::Category; g_ui.cat = Category::Privacy; d.Shot("02-privacy");
@@ -389,6 +390,17 @@ namespace
         for (const auto& s : g_app.lookState) none &= s.status == look::Status::NotInstalled;
         d.Check(none, "everything is removed again");
 
+        // Debloat uses the same staging and risk review as other destructive changes.
+        d.Check(d.Click("nav:db"), "open Debloat");
+        d.Check(g_ui.view == View::Debloat, "Debloat page opens");
+        d.Check(d.Click("sw:debloat-camera"), "select Camera only");
+        d.Check(g_app.PendingIds() == std::vector<std::string>{ "debloat-camera" }, "only Camera is staged");
+        d.Shot("ui-debloat");
+        d.Check(d.Click("btn:##apply"), "review selected app removal");
+        d.Check(g_ui.dialog == Dialog::Review, "app removal opens the review");
+        d.Click("btn:##cancel");
+        g_app.ClearPending();
+
         // settings: theme switch
         d.Check(d.Click("nav:st"), "open Settings");
         const int theme = g_set.theme;
@@ -466,6 +478,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int showCmd)
     std::wstring stage = Arg(args, L"--stage");
     g_app.autoAfter = Has(args, L"--bench-after");
     std::wstring open = Arg(args, L"--open");
+    if (Has(args, L"--debloat")) g_ui.view = View::Debloat;
     if (!open.empty()) { g_ui.view = View::Category; g_ui.cat = (Category)std::clamp(_wtoi(open.c_str()), 0, (int)Category::Count - 1); }
 
     int rc = 0;

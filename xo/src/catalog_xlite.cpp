@@ -752,7 +752,7 @@ namespace xo
         out.push_back({
             .id = "compactos", .name = "Compress Windows (CompactOS)",
             .summary = "Stores Windows system files compressed to save 2-4 GB",
-            .details = "Runs 'compact /CompactOS:always', Microsoft's supported way to keep OS files compressed, at a small CPU cost on reads. Not in the image: X-Lite compresses the whole drive instead (see Compress the whole C: drive); this is the milder Microsoft variant.",
+            .details = "Runs 'compact /CompactOS:always', Microsoft's supported way to keep OS files compressed, at a small CPU cost on reads. The Optimum 11 V3 setup uses XPRESS8K on Windows and Program Files. CompactOS is the built-in alternative for Windows system files.",
             .cat = Category::System, .tier = Tier::Aggressive, .src = Source::Microsoft,
             .flags = F_SLOW,
             .apply  = { cmd("compact.exe", "/CompactOS:always", "Compress Windows system files (CompactOS)") },
@@ -809,6 +809,34 @@ namespace xo
         // =====================================================================================
         // INTERFACE
         // =====================================================================================
+        Tweak console{
+            .id = "xlite-console", .name = "Use the X-Lite console palette",
+            .summary = "Blue text, near-black background and bold Consolas for classic consoles",
+            .details = "Uses the palette, font and opacity from both profiles of Optimum 11 V3. Open a new Windows Console Host window to see it. Windows Terminal and console shortcuts can use their own settings.",
+            .cat = Category::Interface, .tier = Tier::Recommended, .src = Source::XLiteImage,
+            .presets = P_LOOK, .flags = F_REVERT_DELETES,
+            .apply = {
+                reg(CU, "Console", "ScreenColors", 3),
+                reg(CU, "Console", "PopupColors", 14),
+                reg(CU, "Console", "WindowAlpha", 230),
+                regSz(CU, "Console", "FaceName", "Consolas"),
+                reg(CU, "Console", "FontFamily", 54),
+                reg(CU, "Console", "FontSize", 917504),
+                reg(CU, "Console", "FontWeight", 700),
+            },
+        };
+        constexpr uint32_t consoleColors[] = {
+            789516, 14300928, 958739, 14521914, 2035653, 9967496, 40129, 13421772,
+            7763574, 16742459, 837142, 14079585, 5654759, 10354868, 10875385, 15921906,
+        };
+        for (int i = 0; i < 16; i++)
+        {
+            std::string value = i < 10 ? "ColorTable0" : "ColorTable";
+            value += std::to_string(i);
+            console.apply.push_back(reg(CU, "Console", value.c_str(), consoleColors[i]));
+        }
+        out.push_back(std::move(console));
+
         out.push_back({
             .id = "startup-sound", .name = "Turn off startup sound",
             .summary = "No sound when Windows starts",

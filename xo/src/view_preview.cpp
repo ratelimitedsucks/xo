@@ -6,6 +6,7 @@
 #include "sysinfo.h"
 #include "util.h"
 #include <map>
+#include <set>
 
 using namespace ui;
 using namespace xo;
@@ -23,7 +24,8 @@ namespace views
         bool recommended = true, webSearch = true;
         bool extensions = false, hidden = false, thisPC = false, compact = false;
         bool classicMenu = false;
-        bool edge = true, store = true, debloated = false;
+        bool edge = true, store = true;
+        std::set<std::string> removedApps;
         bool thisPcIcon = false;
         std::vector<std::string> extras;    // added desktop context-menu entries
     };
@@ -56,8 +58,8 @@ namespace views
                 if (a.op == Op::AppxRemove)
                 {
                     std::string n = Lower(a.key);
-                    if (n.find("windowsstore") != std::string::npos) d.store = false;
-                    else d.debloated = true;
+                    if (n == "microsoft.windowsstore") d.store = false;
+                    else d.removedApps.insert(n);
                 }
                 if ((a.op == Op::Cmd || a.op == Op::PowerShell) && Lower(t.id).find("edge") != std::string::npos && Lower(t.id).find("remove") != std::string::npos) d.edge = false;
             }
@@ -75,6 +77,7 @@ namespace views
         d.widgets = d.win11
             ? get(ADV, "TaskbarDa", "1") != "0" && get("software\\policies\\microsoft\\dsh", "AllowNewsAndInterests", "1") != "0"
             : get("software\\microsoft\\windows\\currentversion\\feeds", "ShellFeedsTaskbarViewMode", "0") != "2";
+        if (d.win11 && d.removedApps.count("microsoftwindows.client.webexperience")) d.widgets = false;
         d.cortana = !d.win11 && get(ADV, "ShowCortanaButton", "1") != "0";
         d.copilot = d.win11 && get(ADV, "ShowCopilotButton", "1") != "0" && get("software\\policies\\microsoft\\windows\\windowscopilot", "TurnOffWindowsCopilot", "0") != "1";
         d.seconds = get(ADV, "ShowSecondsInSystemClock", "0") == "1";
@@ -202,6 +205,14 @@ namespace views
                                           IM_COL32(255, 185, 0, 255), IM_COL32(0, 153, 188, 255), IM_COL32(136, 23, 152, 255), IM_COL32(202, 80, 16, 255) };
             const char* names[] = { "Edge", "Word", "Excel", "Store", "Photos", "Settings", "Clipchamp", "Solitaire", "Xbox", "Spotify", "Calculator", "Notepad",
                                     "To Do", "News", "Clock", "Paint", "Terminal", "Copilot" };
+            static const std::map<std::string, std::string> packages = {
+                { "Calculator", "microsoft.windowscalculator" }, { "Clipchamp", "clipchamp.clipchamp" },
+                { "Clock", "microsoft.windowsalarms" }, { "News", "microsoft.bingnews" },
+                { "Notepad", "microsoft.windowsnotepad" }, { "Paint", "microsoft.paint" },
+                { "Photos", "microsoft.windows.photos" }, { "Solitaire", "microsoft.microsoftsolitairecollection" },
+                { "Terminal", "microsoft.windowsterminal" }, { "To Do", "microsoft.todos" },
+                { "Xbox", "microsoft.gamingapp" },
+            };
             int shown = 0;
             const int maxIcons = d.recommended ? 12 : 18;
             for (int i = 0; i < 18 && shown < maxIcons; i++)
@@ -209,7 +220,8 @@ namespace views
                 const std::string nm = names[i];
                 if (!d.edge && nm == "Edge") continue;
                 if (!d.store && nm == "Store") continue;
-                if (d.debloated && (nm == "Clipchamp" || nm == "Solitaire" || nm == "Xbox" || nm == "Spotify" || nm == "News" || nm == "To Do" || nm == "Copilot")) continue;
+                auto package = packages.find(nm);
+                if (package != packages.end() && d.removedApps.count(package->second)) continue;
                 const int c = shown % 6, r = shown / 6;
                 const float ix = sx + 30 + c * 78.0f, iy = y + 108 + r * 84.0f;
                 m.Rect(ix + 18, iy, d.win11 ? 34.0f : 48.0f, 34, cols[i % 8], d.win11 ? 7.0f : 0.0f);
@@ -371,7 +383,7 @@ namespace views
         chk(now.compact, after.compact, "Compact Explorer rows", "Roomy Explorer rows");
         chk(now.classicMenu, after.classicMenu, "Classic right-click menu", "Windows 11 right-click menu");
         chk(now.edge, after.edge, "Edge present", "Edge removed");
-        chk(now.debloated, after.debloated, "Inbox apps back", "Inbox apps removed");
+        if (now.removedApps != after.removedApps) diff.push_back("Inbox app selection changed");
         if (after.extras.size() != now.extras.size()) diff.push_back(Fmt("%d desktop menu entries added", (int)after.extras.size() - (int)now.extras.size()));
 
         Caps(dl, ImVec2(x0, y), P.mute, diff.empty() ? "NO VISIBLE DIFFERENCE STAGED" : "STAGED VISIBLE CHANGES", 11.0f);

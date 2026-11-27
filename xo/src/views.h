@@ -15,6 +15,7 @@ namespace views
     void Overview(ImVec2 a, ImVec2 b);
     void CategoryPage(ImVec2 a, ImVec2 b);
     void SearchPage(ImVec2 a, ImVec2 b);
+    void DebloatPage(ImVec2 a, ImVec2 b);
     void Toolkit(ImVec2 a, ImVec2 b);
     void Preview(ImVec2 a, ImVec2 b);
     void Activity(ImVec2 a, ImVec2 b);

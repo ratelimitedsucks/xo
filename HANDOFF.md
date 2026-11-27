@@ -3,6 +3,16 @@
 **Current app: `C:\optimizer\xo`.** It replaces the Rust+egui "X-Lite Optimizer" in `C:\optimizer\xlite-optimizer`,
 which is now legacy (its handoff is `HANDOFF-legacy-rust.md`). Start with `xo\README.md`.
 
+## Updates (2026-11-27)
+
+- XO now targets Windows 10 22H2 and Windows 11. The mini PC runs KernelOS Ten, build 19045,
+  and is the target for sandbox tests and read-only checks. Leave live tweaks unapplied on both machines.
+- The Debloat page stages individual app packages. The existing Apps category still has grouped
+  switches. Individual options stay out of presets.
+- The X-Lite look preset includes the legacy console palette from Optimum 11 V3. The separate ISO
+  audit records the stock pointer, alternate cursor schemes, wallpaper and first-boot observations.
+  The extracted cursor and wallpaper assets stay local.
+
 ## Owner decisions (2026-11-24)
 - Name **XO**. C++ + Dear ImGui (D3D11, FreeType), like the Pulse app, but with **its own look**: Pulse was only
   the bar for "clean", not a template. XO is graphite black, has one bright accent (volt), Bahnschrift display type,

@@ -93,6 +93,37 @@ static void TestBuildCompatibility(const std::vector<Tweak>& cat)
     }
 }
 
+static void TestDebloatSelection(const std::vector<Tweak>& cat)
+{
+    const Tweak* photos = nullptr;
+    const Tweak* camera = nullptr;
+    for (const Tweak& t : cat)
+    {
+        if (!(t.flags & F_APP_PICK)) continue;
+        Check(t.apply.size() == 1 && t.apply[0].op == Op::AppxRemove, t.id + ": targets exactly one app");
+        for (int i = 0; i < kPresetCount; i++)
+            Check(!InPreset(t, kPresets[i]), t.id + ": requires direct selection");
+        if (t.id == "debloat-photos") photos = &t;
+        if (t.id == "debloat-camera") camera = &t;
+    }
+    Check(photos && camera, "debloat test apps are listed");
+    if (!photos || !camera) return;
+
+    EngineOptions opt;
+    opt.sandbox = true;
+    opt.sandboxKey = kKey;
+    WipeSandbox(kKey);
+    Engine engine(opt);
+    SeedBaseline(engine, *photos);
+    SeedBaseline(engine, *camera);
+    std::string err;
+    Check(engine.Run(camera->apply[0], nullptr, err, nullptr), "remove only staged Camera in sandbox");
+    engine.RefreshPackages();
+    Check(engine.Detect(*camera) == State::NotPresent, "Camera was removed");
+    Check(engine.Detect(*photos) == State::NotApplied, "unstaged Photos is still installed");
+    WipeSandbox(kKey);
+}
+
 static void TestSandboxRoundTrip(const std::vector<Tweak>& cat)
 {
     printf("[sandbox] apply / detect / undo / revert for every tweak in HKCU\\Software\\XO-Test\n");
@@ -293,6 +324,9 @@ static void TestLook()
     std::string err;
     Check(!look::Download("http://example.com/x.exe", AppDataDir() + L"\\x.exe", nullptr, nullptr, err), "plain HTTP downloads are refused");
 
+    bool realOwnership[(int)look::Comp::Count]{};
+    for (int i = 0; i < (int)look::Comp::Count; i++) realOwnership[i] = look::Detect((look::Comp)i).byXO;
+
     look::SetSandbox(true);
     RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\XO-Demo\\Look");
     look::Options o; o.sandbox = true;
@@ -310,10 +344,8 @@ static void TestLook()
     Check(r3.ok && gone, "sandbox remove takes everything away again");
     RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\XO-Demo\\Look");
     look::SetSandbox(false);
-    // real, read-only detection must not crash and must not claim XO installed anything here
-    bool none = true;
-    for (int i = 0; i < (int)look::Comp::Count; i++) none &= !look::Detect((look::Comp)i).byXO;
-    Check(none, "on this PC nothing is marked as installed by XO");
+    for (int i = 0; i < (int)look::Comp::Count; i++)
+        Check(realOwnership[i] == look::Detect((look::Comp)i).byXO, "sandbox leaves real look ownership unchanged");
 }
 
 static void TestManifest()
@@ -344,6 +376,7 @@ int main()
     std::vector<Tweak> cat = BuildCatalog();
     TestCatalog(cat);
     TestBuildCompatibility(cat);
+    TestDebloatSelection(cat);
     TestSandboxRoundTrip(cat);
     TestJournalEscaping();
     TestRealSystemReadOnly(cat);

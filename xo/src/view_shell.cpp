@@ -67,6 +67,7 @@ namespace views
             args = L"--stage " + W(joined);
         }
         if (g_ui.view == View::Category) args += L" --open " + W(std::to_string((int)g_ui.cat));
+        if (g_ui.view == View::Debloat) args += L" --debloat";
         if (!RelaunchElevated(args)) return false;   // the user said no at the UAC prompt
         SaveSettings();
         if (AppWindow::Main()) AppWindow::Main()->Close();
@@ -225,6 +226,9 @@ namespace views
         y += S(12);
         Caps(sdl, ImVec2(o.x + pad + S(14), y), P.faint, "TOOLS", 10.5f);
         y += S(20);
+        if (NavItem(sdl, "##db", ImVec2(o.x + pad, y), iw, ih, g_ui.view == View::Debloat, nullptr, GToolkit, "Debloat", ""))
+            Navigate(View::Debloat);
+        y += ih;
         int toolkitN = 0;
         for (const Row& r : g_app.rows) toolkitN += (r.t->flags & F_TOOLKIT) != 0;
         snprintf(right, sizeof(right), "%d", toolkitN);
@@ -368,6 +372,7 @@ namespace views
         case View::Settings: SettingsPage(ca, cb); break;
         case View::Bench:    BenchPage(ca, cb); break;
         case View::Look:     LookPage(ca, cb); break;
+        case View::Debloat:  DebloatPage(ca, cb); break;
         }
         dl->PopClipRect();
         if (barH > 0.5f) ActionBar(ImGui::GetWindowDrawList(), ImVec2(S(kSideW), H - barH), ImVec2(W, H - barH + S(kBarH)));

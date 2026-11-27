@@ -15,6 +15,19 @@ audit further down was done against the separate 25H2 image.
 | The Admin profile sets dark mode, disables minimize and taskbar animations and sets the native taskbar alignment value to centered. StartAllBack supplies the customized Start menu and taskbar. | The existing dark mode and animation tweaks cover the native settings. Left alignment in XO is an optional Windows 11 approximation using the built-in taskbar. |
 | SetupComplete disables SysMain, makes Delivery Optimization manual, compresses Windows and both Program Files trees using XPRESS8K and creates a page file. | SysMain and Delivery Optimization already have individual controls. CompactOS provides OS file compression. The page-file cap elsewhere in the catalog comes from the earlier reference, since this setup script sets no size. |
 
+### Desktop and startup appearance
+
+The active Admin theme, `dark6.theme`, uses the bundled wallpaper, dark app and system modes, and
+the stock Windows Default pointer scheme. Dark Elegant and Dark Crystal are two alternate schemes
+registered in the image. Their cursor files and wallpaper can be applied from local theme copies
+created from the ISO. Those media files are kept outside Git.
+
+Both profile hives have the same legacy console palette, font and opacity. XO's `xlite-console` toggle
+sets those values for new Windows Console Host windows. The Admin Startup shortcut targets a bundled
+Clear utility. The setup command prompt performs first-boot provisioning and is separate from the normal
+desktop. XO uses its existing scoped controls for startup delay, visual effects, SysMain, delivery
+optimization and storage compression.
+
 Microsoft documents separate feed controls for [Windows 10 News and interests](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-feeds) and [Windows 11 Widgets](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-newsandinterests#allownewsandinterests).
 
 ## Optimum 11 25H2 Pro v2
