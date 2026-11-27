@@ -1,8 +1,9 @@
-// Desktop preview: a Windows 11 desktop mock driven by the registry values that applied (Now) or
+// Desktop preview: a Windows desktop mock driven by the registry values that applied (Now) or
 // applied + staged (After) tweaks write. Derived from the values themselves, not tweak ids, so any
 // tweak that sets e.g. TaskbarAl=0 moves the taskbar left.
 #include "views.h"
 #include "ui.h"
+#include "sysinfo.h"
 #include "util.h"
 #include <map>
 
@@ -14,6 +15,7 @@ namespace views
     struct Desk
     {
         bool dark = false, transparency = true;
+        bool win11 = true, cortana = false;
         bool taskbarLeft = false;
         int  search = 2;                // 0 hidden, 1 icon, 2 box, 3 icon+label
         bool taskView = true, widgets = true, copilot = true;
@@ -31,8 +33,10 @@ namespace views
         // effective value per lower(key)|name from every tweak that is (or will be) on
         std::map<std::string, std::string> v;
         Desk d;
+        d.win11 = g_app.demo || Sys().win11;
         for (const Row& r : g_app.rows)
         {
+            if (r.state == State::NotApplicable) continue;
             const bool on = after ? g_app.SwitchOn(r) : (r.state == State::Applied || r.state == State::NotPresent);
             if (!on) continue;
             const Tweak& t = *r.t;
@@ -65,13 +69,17 @@ namespace views
         };
         const char* ADV = "software\\microsoft\\windows\\currentversion\\explorer\\advanced";
         const char* PERS = "software\\microsoft\\windows\\currentversion\\themes\\personalize";
-        d.taskbarLeft = get(ADV, "TaskbarAl", "1") == "0";
+        d.taskbarLeft = !d.win11 || get(ADV, "TaskbarAl", "1") == "0";
         d.search = atoi(get("software\\microsoft\\windows\\currentversion\\search", "SearchboxTaskbarMode", "2").c_str());
         d.taskView = get(ADV, "ShowTaskViewButton", "1") != "0";
-        d.widgets = get(ADV, "TaskbarDa", "1") != "0" && get("software\\policies\\microsoft\\dsh", "AllowNewsAndInterests", "1") != "0";
-        d.copilot = get(ADV, "ShowCopilotButton", "1") != "0" && get("software\\policies\\microsoft\\windows\\windowscopilot", "TurnOffWindowsCopilot", "0") != "1";
+        d.widgets = d.win11
+            ? get(ADV, "TaskbarDa", "1") != "0" && get("software\\policies\\microsoft\\dsh", "AllowNewsAndInterests", "1") != "0"
+            : get("software\\microsoft\\windows\\currentversion\\feeds", "ShellFeedsTaskbarViewMode", "0") != "2";
+        d.cortana = !d.win11 && get(ADV, "ShowCortanaButton", "1") != "0";
+        d.copilot = d.win11 && get(ADV, "ShowCopilotButton", "1") != "0" && get("software\\policies\\microsoft\\windows\\windowscopilot", "TurnOffWindowsCopilot", "0") != "1";
         d.seconds = get(ADV, "ShowSecondsInSystemClock", "0") == "1";
-        d.recommended = get(ADV, "Start_IrisRecommendations", "1") != "0" && get(ADV, "Start_TrackDocs", "1") != "0" &&
+        d.recommended = d.win11 && get("software\\microsoft\\windows\\currentversion\\explorer", "ShowRecommendations", "1") != "0" &&
+                        get(ADV, "Start_IrisRecommendations", "1") != "0" && get(ADV, "Start_TrackDocs", "1") != "0" &&
                         get("software\\policies\\microsoft\\windows\\explorer", "HideRecommendedSection", "0") != "1" &&
                         get("software\\microsoft\\policymanager\\current\\device\\start", "HideRecommendedSection", "0") != "1";
         d.webSearch = get("software\\microsoft\\windows\\currentversion\\search", "BingSearchEnabled", "1") != "0" &&
@@ -82,7 +90,7 @@ namespace views
         d.compact = get(ADV, "UseCompactMode", "0") == "1";
         d.dark = get(PERS, "AppsUseLightTheme", "1") == "0" || get(PERS, "SystemUsesLightTheme", "1") == "0";
         d.transparency = get(PERS, "EnableTransparency", "1") != "0";
-        d.classicMenu = v.count("software\\classes\\clsid\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\inprocserver32|") != 0;
+        d.classicMenu = !d.win11 || v.count("software\\classes\\clsid\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\inprocserver32|") != 0;
         d.thisPcIcon = get("software\\microsoft\\windows\\currentversion\\explorer\\hidedesktopicons\\newstartpanel", "{20D04FE0-3AEA-1069-A2D8-08002B30309D}", "1") == "0";
         if (d.search < 0 || d.search > 3) d.search = 2;
         return d;
@@ -109,6 +117,7 @@ namespace views
         const ImU32 ink2 = d.dark ? IM_COL32(170, 170, 178, 255) : IM_COL32(96, 96, 104, 255);
         const ImU32 edge = d.dark ? IM_COL32(60, 60, 66, 255) : IM_COL32(214, 214, 220, 255);
         const ImU32 blue = IM_COL32(0, 120, 212, 255);
+        const char* home = d.win11 ? "Home" : "Quick access";
 
         // wallpaper (Windows 11 "bloom"-ish)
         m.dl->AddRectFilledMultiColor(m.P2(0, 0), m.P2(1440, 800), d.dark ? IM_COL32(10, 18, 40, 255) : IM_COL32(170, 200, 240, 255),
@@ -134,7 +143,7 @@ namespace views
             m.Frame(x, y, w, h, edge, 8);
             m.Rect(x, y, w, 40, sur, 8);
             m.Rect(x + 10, y + 8, 170, 32, sur2, 6);
-            m.Txt(x + 22, y + 16, 12.5f, ink, d.thisPC ? "This PC" : "Home");
+            m.Txt(x + 22, y + 16, 12.5f, ink, d.thisPC ? "This PC" : home);
             m.Txt(x + w - 90, y + 12, 13, ink2, "\xE2\x80\x94    \xE2\x96\xA1    \xE2\x9C\x95");
             // command bar
             const float cb = y + 40;
@@ -145,10 +154,10 @@ namespace views
             m.dl->AddLine(m.P2(x, cb + 44), m.P2(x + w, cb + 44), edge);
             // address
             m.Rect(x + 12, cb + 52, w - 24, 26, d.dark ? IM_COL32(38, 38, 44, 255) : IM_COL32(246, 246, 248, 255), 4);
-            m.Txt(x + 22, cb + 57, 12, ink2, d.thisPC ? "This PC  >  Local Disk (C:)" : "Home");
+            m.Txt(x + 22, cb + 57, 12, ink2, d.thisPC ? "This PC  >  Local Disk (C:)" : home);
             // nav pane
             const float ny = cb + 90;
-            const char* nav[] = { "Home", "Gallery", "Desktop", "Downloads", "Documents", "Pictures", "This PC", "Network" };
+            const char* nav[] = { home, d.win11 ? "Gallery" : "OneDrive", "Desktop", "Downloads", "Documents", "Pictures", "This PC", "Network" };
             for (int i = 0; i < 8; i++)
             {
                 const bool sel = d.thisPC ? i == 6 : i == 0;
@@ -184,11 +193,11 @@ namespace views
         {
             const float w = 520.0f, h = 600.0f, y = 800.0f - tbH - 12.0f - h;
             m.Rect(sx + 4, y + 8, w, h, IM_COL32(0, 0, 0, 60), 10);
-            m.Rect(sx, y, w, h, sur, 8);
-            m.Frame(sx, y, w, h, edge, 8);
+            m.Rect(sx, y, w, h, sur, d.win11 ? 8.0f : 0.0f);
+            m.Frame(sx, y, w, h, edge, d.win11 ? 8.0f : 0.0f);
             m.Rect(sx + 30, y + 24, w - 60, 34, d.dark ? IM_COL32(28, 28, 32, 255) : IM_COL32(255, 255, 255, 255), 17);
             m.Txt(sx + 54, y + 33, 12.5f, ink2, d.webSearch ? "Search for apps, settings, and the web" : "Search for apps, settings, and documents");
-            m.Txt(sx + 44, y + 78, 13, ink, "Pinned", FSemi);
+            m.Txt(sx + 44, y + 78, 13, ink, d.win11 ? "Pinned" : "Tiles", FSemi);
             static const ImU32 cols[] = { IM_COL32(0, 120, 212, 255), IM_COL32(90, 90, 210, 255), IM_COL32(16, 137, 62, 255), IM_COL32(232, 72, 85, 255),
                                           IM_COL32(255, 185, 0, 255), IM_COL32(0, 153, 188, 255), IM_COL32(136, 23, 152, 255), IM_COL32(202, 80, 16, 255) };
             const char* names[] = { "Edge", "Word", "Excel", "Store", "Photos", "Settings", "Clipchamp", "Solitaire", "Xbox", "Spotify", "Calculator", "Notepad",
@@ -203,7 +212,7 @@ namespace views
                 if (d.debloated && (nm == "Clipchamp" || nm == "Solitaire" || nm == "Xbox" || nm == "Spotify" || nm == "News" || nm == "To Do" || nm == "Copilot")) continue;
                 const int c = shown % 6, r = shown / 6;
                 const float ix = sx + 30 + c * 78.0f, iy = y + 108 + r * 84.0f;
-                m.Rect(ix + 18, iy, 34, 34, cols[i % 8], 7);
+                m.Rect(ix + 18, iy, d.win11 ? 34.0f : 48.0f, 34, cols[i % 8], d.win11 ? 7.0f : 0.0f);
                 m.Txt(ix + 35 - Measure(FBody, 11.0f, names[i]).x / scale * 0.5f, iy + 42, 11, ink2, names[i]);
                 shown++;
             }
@@ -258,10 +267,11 @@ namespace views
             const float y = 800 - tbH;
             m.Rect(0, y, 1440, tbH, d.dark ? IM_COL32(28, 28, 32, d.transparency ? 230 : 255) : IM_COL32(238, 238, 242, d.transparency ? 230 : 255));
             m.dl->AddLine(m.P2(0, y), m.P2(1440, y), edge);
-            std::vector<int> icons;    // 0 start 1 search-icon 2 searchbox 3 taskview 4 widgets 5 copilot 6+ apps
+            std::vector<int> icons;    // 0 start 1 search-icon 2 searchbox 3 taskview 4 cortana 5 copilot 6+ apps
             icons.push_back(0);
             if (d.search == 1) icons.push_back(1);
             if (d.search >= 2) icons.push_back(2);
+            if (d.cortana) icons.push_back(4);
             if (d.taskView) icons.push_back(3);
             if (d.copilot) icons.push_back(5);
             icons.push_back(6);                  // explorer
@@ -292,6 +302,7 @@ namespace views
                     m.Txt(x + 38, cy - 8, 12, ink2, "Search");
                     break;
                 case 3: m.Frame(cx - 9, cy - 7, 18, 14, ink, 2); break;
+                case 4: m.dl->AddCircle(m.P2(cx, cy), 8 * m.k, ink, 20, 1.6f); break;
                 case 5: m.Rect(cx - 9, cy - 9, 18, 18, IM_COL32(90, 140, 255, 255), 6); break;
                 default:
                 {
@@ -302,7 +313,12 @@ namespace views
                 }
                 x += i == 2 ? 170.0f : 44.0f;
             }
-            if (d.widgets && d.taskbarLeft) { m.Rect(x + 10, y + 12, 24, 24, IM_COL32(255, 196, 0, 255), 12); }
+            if (d.widgets && d.taskbarLeft)
+            {
+                const float weatherX = d.win11 ? x + 10 : 1220.0f;
+                m.Rect(weatherX, y + 12, 24, 24, IM_COL32(255, 196, 0, 255), 12);
+                if (!d.win11) m.Txt(weatherX + 30, y + 15, 12, ink, "21\xC2\xB0" "C");
+            }
             m.Txt(1440 - 110, y + 9, 11.5f, ink, d.seconds ? "14:02:37" : "14:02");
             m.Txt(1440 - 110, y + 25, 11, ink2, "11/24/2026");
             m.Txt(1440 - 180, y + 15, 12, ink2, "^");
@@ -318,7 +334,7 @@ namespace views
         const float x0 = o.x + padX, W = b.x - a.x - padX * 2 - S(6);
         float y = o.y + S(30);
         y += PageTitle(dl, ImVec2(x0, y), "DESKTOP PREVIEW", "What it will look like",
-                       "A Windows 11 desktop drawn from the registry values your tweaks set. Now shows what is applied; After includes the changes you staged.",
+                       "Preview the desktop settings in XO. Now shows applied tweaks. After changes also shows staged tweaks.",
                        std::min(W - S(260), S(720))) + S(8);
         static const char* modes[] = { "Now", "After changes" };
         int mode = g_ui.previewAfter ? 1 : 0;
@@ -342,14 +358,16 @@ namespace views
         chk(now.transparency, after.transparency, "Transparency on", "Transparency off");
         if (now.search != after.search) diff.push_back(after.search == 0 ? "Search hidden on taskbar" : after.search == 1 ? "Search as an icon" : "Search box on taskbar");
         chk(now.taskView, after.taskView, "Task View button shown", "Task View button hidden");
-        chk(now.widgets, after.widgets, "Widgets shown", "Widgets hidden");
+        chk(now.widgets, after.widgets, now.win11 ? "Widgets shown" : "News and interests shown",
+                                      now.win11 ? "Widgets hidden" : "News and interests hidden");
+        chk(now.cortana, after.cortana, "Cortana button shown", "Cortana button hidden");
         chk(now.copilot, after.copilot, "Copilot shown", "Copilot hidden");
         chk(now.seconds, after.seconds, "Clock shows seconds", "Clock without seconds");
         chk(now.recommended, after.recommended, "Start shows Recommended", "Start without Recommended");
         chk(now.webSearch, after.webSearch, "Web results in Start search", "No web results in Start search");
         chk(now.extensions, after.extensions, "File extensions visible", "File extensions hidden");
         chk(now.hidden, after.hidden, "Hidden files visible", "Hidden files hidden");
-        chk(now.thisPC, after.thisPC, "Explorer opens This PC", "Explorer opens Home");
+        chk(now.thisPC, after.thisPC, "Explorer opens This PC", now.win11 ? "Explorer opens Home" : "Explorer opens Quick access");
         chk(now.compact, after.compact, "Compact Explorer rows", "Roomy Explorer rows");
         chk(now.classicMenu, after.classicMenu, "Classic right-click menu", "Windows 11 right-click menu");
         chk(now.edge, after.edge, "Edge present", "Edge removed");

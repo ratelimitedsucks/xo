@@ -167,7 +167,11 @@ namespace xo
             e.applyForce = r.opt.force;
 
             bool needAdmin = false;
-            for (auto& it : r.items) needAdmin |= Engine::NeedsAdmin((*cat)[it.first]);
+            for (auto& it : r.items)
+            {
+                const Tweak& t = (*cat)[it.first];
+                if (demo || SupportsBuild(t, e.Options().build)) needAdmin |= Engine::NeedsAdmin(t);
+            }
             if (r.opt.restorePoint && needAdmin && demo) LogMsg(LogLevel::Info, "Sandbox demo: no restore point needed");
             else if (r.opt.restorePoint && needAdmin)
             {
@@ -185,7 +189,7 @@ namespace xo
             {
                 if (cancel) { s.cancelled = true; LogMsg(LogLevel::Warn, "Cancelled"); break; }
                 const Tweak& t = (*cat)[it.first];
-                if (!demo && ((t.minBuild && Sys().build < t.minBuild) || ((t.flags & F_WIN11) && Sys().build < 22000)))
+                if (!demo && !SupportsBuild(t, e.Options().build))
                 {
                     LogMsg(LogLevel::Warn, "Skipped " + t.name + " (not for this Windows build)");
                     s.skipped++; n++;

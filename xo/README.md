@@ -1,10 +1,9 @@
 # XO
 
-A Windows 11 optimizer with its own look: a graphite-black instrument panel with one bright accent.
-It starts from a full reverse-engineering of the **Windows X-Lite "Optimum 11 25H2 Pro v2"** image
-(every registry value, service, scheduled task, app removal and first-boot step it bakes in) and adds
-**documented 25H2 privacy, AI and performance settings** the image does not touch (Recall, Click to Do,
-Copilot, Edge and Office telemetry, and more).
+A Windows optimizer for official **Windows 10 22H2** and **Windows 11** installations. The catalog combines
+findings from **Windows X-Lite Optimum 11 25H2 Pro v2**, a cross-check of **Optimum 11 V3 (22621.1992),
+Defender Off**, and additional privacy, AI and performance settings.
+[The catalog audit](docs/CATALOG-AUDIT.md) records the sources and what was verified.
 
 C++20 + Dear ImGui 1.93 on Direct3D 11, FreeType text, no installer, no runtime: `dist\XO.exe` (one file)
 plus `dist\xo-cli.exe` for scripts.
@@ -13,18 +12,17 @@ plus `dist\xo-cli.exe` for scripts.
 
 ## What it does
 
-- **157 tweaks** in 12 categories, each with a plain-language explanation, the exact registry values,
-  services, tasks or packages it changes, live "now:" values, and how it is undone.
-  108 come from the X-Lite image (`docs/CATALOG-AUDIT.md`) and 49 are documented extras
-  (`docs/EXTRAS-SOURCES.md`).
+- **160 tweaks** in 12 categories. Each entry shows the registry values, services, tasks or packages it
+  changes, current values where available, and how to undo it. Build-specific tweaks are skipped in the GUI
+  and CLI. On Windows 10, the X-Lite look preset can hide News and interests and the Cortana button.
 - **Switch-based staging**: flip switches, review, apply. Nothing changes until you confirm. Risky changes
   (Defender, SmartScreen, firewall, UAC, update blocking, deletions) need an explicit acknowledgement.
 - **Exact undo**: every apply session writes a journal of the *previous* value of everything it touched.
   Undo in *Activity* puts back what this PC had, not an assumed default. A restore point is made first.
 - **Presets**: Essentials (safe for everyone), Privacy, Performance, X-Lite look, X-Lite parity.
 - **Toolkit**: the two-way switches X-Lite ships as scripts (printing, firewall, updates, UAC, widgets, snap, ink).
-- **Desktop preview**: a Windows 11 desktop drawn from the registry values your applied and staged
-  tweaks write (taskbar, Start, Explorer, right-click menu), with Now / After views. Real screenshots appear in
+- **Desktop preview**. A schematic uses applied and staged tweaks to show changes to the taskbar, Start,
+  Explorer and context menu. Real screenshots appear in
   a tweak's details when `previews\<tweak-id>.png` sits next to `XO.exe`.
 - **Benchmark: Test before / Test after.** A diagnostics snapshot covers idle CPU and spikes, driver time,
   context switches, disk and network traffic at idle, processes, services, threads, handles, enabled tasks,

@@ -597,6 +597,18 @@ namespace xo
         });
 
         // =========================================================================================
+        // Windows 10 taskbar
+        // =========================================================================================
+        out.push_back({
+            .id = "news-and-interests-off", .name = "Hide News and interests",
+            .summary = "Hides the weather and news feed from the Windows 10 taskbar",
+            .details = "Sets the current user's News and interests taskbar mode to Off. Revert returns control to the taskbar menu.",
+            .cat = Category::Interface, .tier = Tier::Recommended, .src = Source::Community,
+            .presets = P_LOOK, .flags = F_TOOLKIT | F_REVERT_DELETES | F_EXPLORER, .minBuild = 19041, .maxBuild = 19045,
+            .apply = { reg(CU, R"(SOFTWARE\Microsoft\Windows\CurrentVersion\Feeds)", "ShellFeedsTaskbarViewMode", 2) },
+        });
+
+        // =========================================================================================
         // Updates
         // =========================================================================================
         out.push_back({

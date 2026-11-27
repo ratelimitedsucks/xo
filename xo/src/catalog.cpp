@@ -128,6 +128,8 @@ namespace xo
             if (t.summary.size() > 110) p.push_back(who + "summary longer than 110 characters");
             if ((size_t)t.cat >= (size_t)Category::Count) p.push_back(who + "bad category");
             if (t.apply.empty()) p.push_back(who + "empty apply list");
+            const uint32_t firstBuild = (t.flags & F_WIN11) && t.minBuild < 22000 ? 22000 : t.minBuild;
+            if (t.maxBuild && t.maxBuild < firstBuild) p.push_back(who + "empty Windows build range");
 
             const bool oneWay = OneWay(t);
             if (oneWay && t.tier == Tier::Recommended) p.push_back(who + "one-way tweak marked Recommended");

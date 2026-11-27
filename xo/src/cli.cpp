@@ -267,8 +267,8 @@ namespace cli
             for (size_t i = 0; i < cat.size(); i++)
             {
                 const Tweak& t = cat[i];
-                json += Fmt("  {\"id\": %s, \"name\": %s, \"summary\": %s, \"category\": \"%s\", \"tier\": \"%s\", \"source\": \"%s\", \"min_build\": %u, ",
-                            J(t.id).c_str(), J(t.name).c_str(), J(t.summary).c_str(), CatId(t.cat), TierId(t.tier), SrcId(t.src), t.minBuild);
+                json += Fmt("  {\"id\": %s, \"name\": %s, \"summary\": %s, \"category\": \"%s\", \"tier\": \"%s\", \"source\": \"%s\", \"min_build\": %u, \"max_build\": %u, ",
+                            J(t.id).c_str(), J(t.name).c_str(), J(t.summary).c_str(), CatId(t.cat), TierId(t.tier), SrcId(t.src), t.minBuild, t.maxBuild);
                 json += Fmt("\"one_way\": %s, \"needs_admin\": %s, \"reboot\": %s, \"toolkit\": %s, \"presets\": [",
                             OneWay(t) ? "true" : "false", Engine::NeedsAdmin(t) ? "true" : "false", (t.flags & F_REBOOT) ? "true" : "false", (t.flags & F_TOOLKIT) ? "true" : "false");
                 bool first = true;
@@ -373,23 +373,27 @@ namespace cli
         auto rv = Select(cat, revertSpec, err);
         if (!err.empty()) { Out(err); return 4; }
         const bool dry = Has(a, L"--dry-run");
+        auto applicable = [&](const Tweak& t) { return sandbox || SupportsBuild(t, e.Options().build); };
         bool destructive = false, admin = false;
-        for (auto* t : ap) { destructive |= t->tier == Tier::Destructive; admin |= Engine::NeedsAdmin(*t); }
-        for (auto* t : rv) admin |= Engine::NeedsAdmin(*t);
+        for (auto* t : ap) if (applicable(*t)) { destructive |= t->tier == Tier::Destructive; admin |= Engine::NeedsAdmin(*t); }
         for (auto* t : rv)
+        {
+            if (!applicable(*t)) continue;
+            admin |= Engine::NeedsAdmin(*t);
             if (OneWay(*t)) { Out("cannot revert " + t->id + ": it is one-way (use --undo with its journal, or a restore point)"); return 4; }
+        }
         if (destructive && !Has(a, L"--yes") && !dry) { Out("the selection includes Destructive tweaks; add --yes to confirm"); return 4; }
         if (admin && !Sys().elevated && !sandbox && !dry) { Out("needs administrator (run from an elevated terminal)"); return 3; }
 
         if (dry)
         {
-            for (auto* t : rv) { Out("revert " + t->id); for (auto& x : Engine::RevertActions(*t)) Out("    " + Engine::Describe(x)); }
-            for (auto* t : ap)
-            {
-                if (!sandbox && t->minBuild && Sys().build < t->minBuild) { Out("skip   " + t->id + " (needs build " + std::to_string(t->minBuild) + ")"); continue; }
-                Out("apply  " + t->id);
-                for (auto& x : t->apply) Out("    " + Engine::Describe(x));
-            }
+            auto printPlan = [&](const Tweak& t, bool apply) {
+                if (!applicable(t)) { Out("skip   " + t.id + " (not for this Windows build)"); return; }
+                Out(std::string(apply ? "apply  " : "revert ") + t.id);
+                for (const Action& x : apply ? t.apply : Engine::RevertActions(t)) Out("    " + Engine::Describe(x));
+            };
+            for (auto* t : rv) printPlan(*t, false);
+            for (auto* t : ap) printPlan(*t, true);
             return 0;
         }
 
@@ -409,7 +413,7 @@ namespace cli
         int okN = 0, failN = 0, skipN = 0, blockN = 0;
         std::string results;
         auto runOne = [&](const Tweak& t, bool apply) {
-            if (apply && !sandbox && ((t.minBuild && Sys().build < t.minBuild) || ((t.flags & F_WIN11) && Sys().build < 22000)))
+            if (!applicable(t))
             {
                 Out("skip   " + t.id + " (not for this Windows build)");
                 skipN++;

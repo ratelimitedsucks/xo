@@ -784,11 +784,7 @@ namespace xo
     State Engine::Detect(const Tweak& t, std::vector<Probe>* perAction)
     {
         if (perAction) perAction->clear();
-        if (!opt_.sandbox)
-        {
-            if (t.minBuild && opt_.build < t.minBuild) return State::NotApplicable;
-            if ((t.flags & F_WIN11) && opt_.build < 22000) return State::NotApplicable;
-        }
+        if (!opt_.sandbox && !SupportsBuild(t, opt_.build)) return State::NotApplicable;
         const std::vector<Action>& list = t.detect.empty() ? t.apply : t.detect;
         int match = 0, differs = 0, absent = 0, errors = 0;
         for (const Action& a : list)

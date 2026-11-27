@@ -1,5 +1,24 @@
 # X-Lite catalog audit (`src/catalog_xlite.cpp`)
 
+## Optimum 11 V3 (22621.1992)
+
+The local ISO contains four Windows 11 Pro x64 images. This cross-check used index 1, **Defender Off**.
+The Admin and Default user hives, SOFTWARE hive, first-boot script and WIM file inventory were inspected
+offline. The ISO matched the SHA-256 of the earlier extracted copy. The index 1 SYSTEM hive failed the
+WIM resource checksum, so service changes below are attributed to the setup script. The existing catalog
+audit further down was done against the separate 25H2 image.
+
+| Observed in index 1 | How XO handles it |
+|---|---|
+| No Edge executable or standalone Widgets package in the file inventory. The SOFTWARE hive also sets the Widgets policy to disabled. | The existing opt-in Edge action uses the installed browser's uninstaller and verifies the executable is gone. The separate Widgets switch uses the Windows 11 policy. |
+| Both profiles hide the taskbar Search, Task View, Cortana and Chat buttons and show clock seconds. Their Explorer settings show hidden items and file extensions, use compact rows and open to This PC. | Task View and Search remain shared. Chat is gated to Windows 11 21H2 and 22H2. Cortana gets its own Windows 10 setting. Windows 10 also gets a per-user News and interests switch. |
+| The Admin profile sets dark mode, disables minimize and taskbar animations and sets the native taskbar alignment value to centered. StartAllBack supplies the customized Start menu and taskbar. | The existing dark mode and animation tweaks cover the native settings. Left alignment in XO is an optional Windows 11 approximation using the built-in taskbar. |
+| SetupComplete disables SysMain, makes Delivery Optimization manual, compresses Windows and both Program Files trees using XPRESS8K and creates a page file. | SysMain and Delivery Optimization already have individual controls. CompactOS provides OS file compression. The page-file cap elsewhere in the catalog comes from the earlier reference, since this setup script sets no size. |
+
+Microsoft documents separate feed controls for [Windows 10 News and interests](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-feeds) and [Windows 11 Widgets](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-newsandinterests#allownewsandinterests).
+
+## Optimum 11 25H2 Pro v2
+
 Port of the 84-tweak Rust catalog (`xlite-optimizer/src/tweaks.rs`) to the C++ model, re-checked against the
 X-Lite "Optimum 11 25H2 Pro v2" image. Result: **107 tweaks** (56 Recommended, 32 Aggressive, 19 Destructive;
 9 one-way). Sources: 98 XLiteImage, 3 XLiteSetup, 3 XLiteToolkit, 2 Microsoft, 1 Community.

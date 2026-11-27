@@ -114,6 +114,7 @@ namespace xo
         uint32_t    presets = 0;
         uint32_t    flags = 0;
         uint32_t    minBuild = 0;          // 0 = any; 22000 = Windows 11; 26100 = 24H2; 26200 = 25H2
+        uint32_t    maxBuild = 0;          // inclusive; 0 = no upper limit
         std::vector<Action> apply;
         std::vector<Action> revert;        // empty + no F_REVERT_DELETES = one-way
         std::vector<Action> detect;        // empty = detect from apply
@@ -130,4 +131,10 @@ namespace xo
     };
 
     inline bool OneWay(const Tweak& t) { return t.revert.empty() && !(t.flags & F_REVERT_DELETES); }
+
+    inline bool SupportsBuild(const Tweak& t, uint32_t build)
+    {
+        return build >= t.minBuild && (!t.maxBuild || build <= t.maxBuild)
+            && (!(t.flags & F_WIN11) || build >= 22000);
+    }
 }

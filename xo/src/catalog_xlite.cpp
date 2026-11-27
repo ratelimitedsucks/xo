@@ -835,7 +835,7 @@ namespace xo
         out.push_back({
             .id = "taskbar-left", .name = "Align taskbar to the left",
             .summary = "Taskbar icons and Start start at the left edge",
-            .details = "Sets TaskbarAl to 0. The image gets its left-aligned Windows 7 style taskbar from the bundled StartAllBack, which XO does not install; this built-in Windows 11 setting comes closest.",
+            .details = "Sets TaskbarAl to 0 to move Start and the taskbar buttons left on the native Windows 11 taskbar. The image uses a separate StartAllBack taskbar.",
             .cat = Category::Interface, .tier = Tier::Recommended, .src = Source::Microsoft,
             .presets = P_LOOK, .flags = F_REVERT_DELETES | F_EXPLORER | F_WIN11, .minBuild = 22000,
             .apply = { reg(CU, EXP_ADVANCED, "TaskbarAl", 0) },
@@ -851,20 +851,33 @@ namespace xo
         out.push_back({
             .id = "taskbar-btns", .name = "Hide Task View button",
             .summary = "Removes the Task View button from the taskbar",
-            .details = "Sets ShowTaskViewButton to 0, plus TaskbarMn (the retired Chat button) to 0; Win+Tab still opens Task View. Set in the image's default and Admin user profiles.",
+            .details = "Sets ShowTaskViewButton to 0, as in the image's default and Admin profiles. Win+Tab still opens Task View.",
             .cat = Category::Interface, .tier = Tier::Recommended, .src = Source::XLiteImage,
             .presets = P_LOOK, .flags = F_REVERT_DELETES | F_EXPLORER,
-            .apply = {
-                reg(CU, EXP_ADVANCED, "ShowTaskViewButton", 0),
-                reg(CU, EXP_ADVANCED, "TaskbarMn", 0),
-            },
+            .apply = { reg(CU, EXP_ADVANCED, "ShowTaskViewButton", 0) },
+        });
+        out.push_back({
+            .id = "taskbar-chat-off", .name = "Hide the legacy Chat button",
+            .summary = "Hides the built-in Chat button on Windows 11 21H2 and 22H2",
+            .details = "Sets TaskbarMn to 0, as in both user profiles of the 22621.1992 image. Newer Windows releases use a separate Teams app.",
+            .cat = Category::Interface, .tier = Tier::Recommended, .src = Source::XLiteImage,
+            .presets = P_LOOK, .flags = F_REVERT_DELETES | F_EXPLORER | F_WIN11, .minBuild = 22000, .maxBuild = 22621,
+            .apply = { reg(CU, EXP_ADVANCED, "TaskbarMn", 0) },
+        });
+        out.push_back({
+            .id = "taskbar-cortana-off", .name = "Hide the Cortana taskbar button",
+            .summary = "Hides the Cortana shortcut in the Windows 10 taskbar",
+            .details = "Sets ShowCortanaButton to 0 for the current user, matching both profiles in the reference image. Taskbar Search stays available.",
+            .cat = Category::Interface, .tier = Tier::Recommended, .src = Source::XLiteImage,
+            .presets = P_LOOK, .flags = F_REVERT_DELETES | F_EXPLORER, .minBuild = 19041, .maxBuild = 19045,
+            .apply = { reg(CU, EXP_ADVANCED, "ShowCortanaButton", 0) },
         });
         out.push_back({
             .id = "taskbar-quiet", .name = "Stop taskbar badges and flashing",
             .summary = "No unread-count badges and no flashing taskbar buttons",
             .details = "Sets TaskbarBadges and TaskbarFlashing to 0, plus TaskbarSn as found alongside them, as in the image's Admin profile.",
             .cat = Category::Interface, .tier = Tier::Recommended, .src = Source::XLiteImage,
-            .presets = P_LOOK, .flags = F_REVERT_DELETES | F_EXPLORER,
+            .presets = P_LOOK, .flags = F_REVERT_DELETES | F_EXPLORER | F_WIN11, .minBuild = 22000,
             .apply = {
                 reg(CU, EXP_ADVANCED, "TaskbarBadges", 0),
                 reg(CU, EXP_ADVANCED, "TaskbarFlashing", 0),
@@ -1339,7 +1352,23 @@ namespace xo
             .warning = "Edge's uninstaller can refuse outside the EEA, Windows Update may reinstall Edge, and links that only open in Edge stop working.",
             .cat = Category::Apps, .tier = Tier::Destructive, .src = Source::XLiteImage,
             .apply = {
-                ps(R"PS($s = Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\*\Installer\setup.exe" -ErrorAction SilentlyContinue | Select-Object -First 1; if ($s) { $p = Start-Process -FilePath $s.FullName -ArgumentList '--uninstall --system-level --force-uninstall' -Wait -PassThru; if ($p.ExitCode -notin 0,19) { Write-Output "Edge's uninstaller declined (code $($p.ExitCode)); Edge is locked as a system component on this build/region and only removable where Microsoft allows it (e.g. the EEA)."; exit $p.ExitCode } } elseif (Test-Path "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe") { Write-Output 'Edge setup.exe not found'; exit 2 })PS",
+                ps(R"PS($edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application"
+$browser = Join-Path $edge 'msedge.exe'
+if (-not (Test-Path -LiteralPath $browser -ErrorAction Stop)) { exit 0 }
+$setup = Get-ChildItem "$edge\*\Installer\setup.exe" -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.Directory.Parent.Name -match '^\d+\.\d+\.\d+\.\d+$' } |
+    Sort-Object { [version]$_.Directory.Parent.Name } -Descending |
+    Select-Object -First 1
+if (-not $setup) { Write-Output 'Edge setup.exe not found'; exit 2 }
+$result = Start-Process -FilePath $setup.FullName -ArgumentList '--uninstall --system-level --force-uninstall' -Wait -PassThru -ErrorAction Stop
+if ($result.ExitCode -notin 0,19) {
+    Write-Output "Edge's uninstaller returned $($result.ExitCode). Removal may be restricted by Windows."
+    exit $result.ExitCode
+}
+if (Test-Path -LiteralPath $browser -ErrorAction Stop) {
+    Write-Output "Edge is still present after the uninstaller returned $($result.ExitCode)."
+    exit 2
+})PS",
                    "Run the Microsoft Edge uninstaller", 93),
             },
             .detect = { probeAbsent(R"(%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe)") },

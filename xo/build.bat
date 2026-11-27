@@ -1,7 +1,7 @@
 @echo off
 rem Builds XO.exe and xo_tests.exe (Release, static, single files). Usage: build.bat [test]
 setlocal
-call "%~dp0tools\vcenv.cmd"
+call "%~dp0tools\vcenv.cmd" || exit /b 1
 cd /d "%~dp0"
 if not exist build\build.ninja (
   cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl || exit /b 1

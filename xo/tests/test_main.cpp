@@ -70,6 +70,29 @@ static void TestCatalog(const std::vector<Tweak>& cat)
         for (const Action& a : t.apply) Check(!Engine::Describe(a).empty(), "describe works: " + t.id);
 }
 
+static void TestBuildCompatibility(const std::vector<Tweak>& cat)
+{
+    struct Expected { const char* id; bool win10, win11_22h2, win11_23h2, win11_25h2; };
+    const Expected expected[] = {
+        { "news-and-interests-off", true, false, false, false },
+        { "taskbar-cortana-off", true, false, false, false },
+        { "taskbar-chat-off", false, true, false, false },
+        { "taskbar-btns", true, true, true, true },
+        { "widgets-off", false, true, true, true },
+    };
+    for (const Expected& row : expected)
+    {
+        const Tweak* found = nullptr;
+        for (const Tweak& t : cat) if (t.id == row.id) { found = &t; break; }
+        Check(found != nullptr, std::string("catalog entry exists: ") + row.id);
+        if (!found) continue;
+        Check(SupportsBuild(*found, 19045) == row.win10, std::string(row.id) + " on Windows 10 22H2");
+        Check(SupportsBuild(*found, 22621) == row.win11_22h2, std::string(row.id) + " on Windows 11 22H2");
+        Check(SupportsBuild(*found, 22631) == row.win11_23h2, std::string(row.id) + " on Windows 11 23H2");
+        Check(SupportsBuild(*found, 26200) == row.win11_25h2, std::string(row.id) + " on Windows 11 25H2");
+    }
+}
+
 static void TestSandboxRoundTrip(const std::vector<Tweak>& cat)
 {
     printf("[sandbox] apply / detect / undo / revert for every tweak in HKCU\\Software\\XO-Test\n");
@@ -320,6 +343,7 @@ int main()
     printf("XO tests - %s\n", NowStamp().c_str());
     std::vector<Tweak> cat = BuildCatalog();
     TestCatalog(cat);
+    TestBuildCompatibility(cat);
     TestSandboxRoundTrip(cat);
     TestJournalEscaping();
     TestRealSystemReadOnly(cat);
