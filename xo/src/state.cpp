@@ -28,12 +28,14 @@ namespace xo
         bool after = false;
         std::string applied;
         bool install = true, tweaks = true;
+        look::Appearance appearance;
         bool comps[(int)look::Comp::Count] = { true, true, true };
     };
 
     struct Event
     {
-        enum Type { LogE, StateE, ProgressE, ScanDoneE, SummaryE, DoneE, BenchE, BenchLiveE, LookLiveE, LookDoneE } type = LogE;
+        enum Type { LogE, StateE, ProgressE, ScanDoneE, SummaryE, DoneE, BenchE, BenchLiveE, LookLiveE, LookDoneE, AppearanceE } type = LogE;
+        look::Result appearanceResult;
         int idx = -1;
         State st = State::Unknown;
         std::vector<Probe> probes;
@@ -113,6 +115,15 @@ namespace xo
                 case JobKind::Look:
                     Look(e, r);
                     break;
+                case JobKind::Appearance:
+                {
+                    auto result = look::ApplyAppearance(r.appearance, e, journalDir);
+                    for (const auto& item : result.perTool)
+                        LogMsg(item.second == "applied" ? LogLevel::Ok : LogLevel::Warn, item.first + ": " + item.second);
+                    Event ev; ev.type = Event::AppearanceE; ev.appearanceResult = std::move(result);
+                    Post(std::move(ev));
+                    break;
+                }
                 case JobKind::Explorer:
                 {
                     std::string err;
@@ -379,6 +390,7 @@ namespace xo
     {
         demo = demoMode;
         catalog = BuildCatalog();
+        appearanceAssets = look::FindAppearanceAssets();
         rows.resize(catalog.size());
         for (size_t i = 0; i < catalog.size(); i++)
         {
@@ -508,6 +520,15 @@ namespace xo
         Enqueue(w_, std::move(r));
     }
 
+    void App::StartAppearance(const look::Appearance& selection)
+    {
+        if (!w_ || Busy() || (!selection.wallpaper && selection.pointer == look::Pointer::Keep)) return;
+        job = {}; job.kind = JobKind::Appearance; job.current = "Applying desktop appearance";
+        appearanceResult = {};
+        Request r; r.kind = JobKind::Appearance; r.appearance = selection;
+        Enqueue(w_, std::move(r));
+    }
+
     void App::LoadBench()
     {
         haveBefore = bench::Load(bench::PathFor("before"), benchBefore);
@@ -619,6 +640,10 @@ namespace xo
                 lookProgress = e.progress;
                 lookPhase = e.text;
                 job.current = e.text;
+                break;
+            case Event::AppearanceE:
+                appearanceResult = std::move(e.appearanceResult);
+                RefreshSessions();
                 break;
             case Event::LookDoneE:
                 lookDone = true;

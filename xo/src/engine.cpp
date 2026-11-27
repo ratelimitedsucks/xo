@@ -1184,6 +1184,23 @@ namespace xo
         return ok;
     }
 
+    bool Engine::SetWallpaper(const std::wstring& path, std::string& err)
+    {
+        if (opt_.sandbox) return true;
+        if (!Sys().otherAccount &&
+            SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, const_cast<wchar_t*>(path.c_str()), SPIF_UPDATEINIFILE | SPIF_SENDCHANGE))
+            return true;
+        err = "Windows could not set the desktop wallpaper for this session";
+        return false;
+    }
+
+    bool Engine::ReloadCursors(std::string& err)
+    {
+        if (opt_.sandbox || (!Sys().otherAccount && SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, SPIF_SENDCHANGE))) return true;
+        err = "Windows could not reload the pointer scheme for this session";
+        return false;
+    }
+
     void Engine::BroadcastSettingsChange()
     {
         if (opt_.sandbox) return;

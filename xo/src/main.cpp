@@ -374,6 +374,11 @@ namespace
         // X-Lite look: one click (sandboxed: nothing is downloaded or installed)
         d.Check(d.Click("nav:lk"), "open X-Lite look");
         d.Check(g_ui.view == View::Look, "X-Lite look page opens");
+        d.Check(d.Click("seg:##wallpaper:1"), "select the X-Lite wallpaper");
+        d.Check(d.Click("seg:##pointers:2"), "select Dark Elegant pointers");
+        d.Check(d.Click("btn:##applyappearance"), "apply desktop appearance in the sandbox");
+        d.Check(d.WaitFor([] { return !g_app.Busy(); }, 5), "appearance apply finishes");
+        d.Check(g_app.appearanceResult.ok && g_app.appearanceResult.perTool.size() == 2, "wallpaper and pointer selections apply independently");
         d.Shot("ui-10-look");
         d.Check(d.Click("btn:##lookgo"), "Set up the X-Lite look");
         d.Check(g_ui.dialog == Dialog::LookConsent, "consent dialog lists what will be installed");

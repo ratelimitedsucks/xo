@@ -3,6 +3,7 @@
 //  - the real system is only *read* (detection probes)
 #include "bench.h"
 #include "catalog.h"
+#include "catalog_dsl.h"
 #include "look.h"
 #include "engine.h"
 #include "journal.h"
@@ -348,6 +349,36 @@ static void TestLook()
         Check(realOwnership[i] == look::Detect((look::Comp)i).byXO, "sandbox leaves real look ownership unchanged");
 }
 
+static void TestLookAppearance()
+{
+    const std::wstring journalDir = AppDataDir() + L"\\TestJournal";
+    EngineOptions opt; opt.sandbox = true; opt.sandboxKey = kKey;
+    WipeSandbox(kKey);
+    Engine engine(opt);
+    const auto pointers = look::ApplyAppearance({false, look::Pointer::WindowsDefault}, engine, journalDir);
+    Check(pointers.ok && pointers.perTool.size() == 1, "pointer-only apply uses one session");
+    const auto probeWallpaper = dsl::regSz(Hive::HKCU, R"(Control Panel\Desktop)", "Wallpaper", "XO demo wallpaper");
+    Check(engine.ProbeAction(probeWallpaper).r == ProbeResult::Differs, "pointer-only apply preserves the wallpaper");
+    const auto probePointer = dsl::regSz(Hive::HKCU, R"(Control Panel\Cursors)", "", "Windows Default");
+    Check(engine.ProbeAction(probePointer).r == ProbeResult::Match, "Windows Default pointer scheme is recorded");
+    const auto wallpaper = look::ApplyAppearance({true, look::Pointer::Keep}, engine, journalDir);
+    Check(wallpaper.ok && wallpaper.perTool.size() == 1, "wallpaper-only apply uses one session");
+    Check(engine.ProbeAction(probeWallpaper).r == ProbeResult::Match, "wallpaper choice is recorded");
+    Check(engine.ProbeAction(probePointer).r == ProbeResult::Match, "wallpaper-only apply preserves the pointer scheme");
+
+    int tested = 0;
+    for (const auto& session : Journal::List(journalDir))
+    {
+        if (session.undone || (session.title != "X-Lite Wallpaper" && session.title != "X-Lite Pointer scheme")) continue;
+        int restored = 0, failed = 0, skipped = 0;
+        Check(Journal::Undo(session.file, engine, nullptr, restored, failed, skipped) && restored > 0,
+              session.title + " can be undone");
+        if (++tested == 2) break;
+    }
+    Check(tested == 2 && SnapshotSandbox(kKey).empty(), "undo removes the two appearance changes");
+    WipeSandbox(kKey);
+}
+
 static void TestManifest()
 {
     printf("[manifest] XO.exe never asks for elevation at launch\n");
@@ -382,6 +413,7 @@ int main()
     TestRealSystemReadOnly(cat);
     TestBench();
     TestLook();
+    TestLookAppearance();
     TestManifest();
     printf("\n%d passed, %d failed\n", g_pass, g_fail);
     if (g_fail)

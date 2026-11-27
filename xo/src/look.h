@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+namespace xo { class Engine; }
+
 namespace xo::look
 {
     enum class Comp : uint8_t { Everything, OpenShell, BlurMica, Count };
@@ -65,6 +67,20 @@ namespace xo::look
     Result Install(const Options& o);
     // Elevated. Removes only what XO's manifest lists, in reverse order.
     Result Remove(const Options& o);
+
+    enum class Pointer : uint8_t { Keep, WindowsDefault, DarkElegant, DarkCrystal };
+    struct Appearance
+    {
+        bool wallpaper = false;
+        Pointer pointer = Pointer::Keep;
+    };
+    struct AppearanceAssets
+    {
+        std::wstring wallpaper;
+        bool darkElegant = false, darkCrystal = false;
+    };
+    AppearanceAssets FindAppearanceAssets();
+    Result ApplyAppearance(const Appearance& selection, Engine& engine, const std::wstring& journalDir);
 
     // Building blocks (also unit-tested)
     std::string Sha256File(const std::wstring& file);

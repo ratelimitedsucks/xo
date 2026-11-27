@@ -34,3 +34,6 @@ xlite-optimizer/
 # ── OS cruft ──────────────────────────────────────────────────────
 Thumbs.db
 desktop.ini
+
+# Local cursor and wallpaper assets extracted from the user's reference media
+/xo/dist/appearance/

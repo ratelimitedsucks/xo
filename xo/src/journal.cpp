@@ -131,6 +131,7 @@ namespace xo
     }
     void Journal::Package(const std::string& name) { Line({ "APPX", name }); }
     void Journal::Note(const std::string& text) { Line({ "NOTE", text }); }
+    void Journal::Wallpaper(const std::wstring& path) { Line({ "WALLPAPER", U(path) }); }
 
     // ------------------------------------------------------------------------------------------
     std::wstring Journal::DefaultDir()
@@ -192,6 +193,7 @@ namespace xo
         const bool trusted = e.Options().sandbox || !Sys().elevated || TrustedOwner(file);
         if (!trusted) say("  ! this journal is not owned by Administrators: only your own (HKCU) settings will be restored from it");
 
+        bool reloadCursors = false;
         for (auto it = lines.rbegin(); it != lines.rend(); ++it)
         {
             auto f = Fields(*it);
@@ -211,6 +213,8 @@ namespace xo
                 ok = e.RestoreRegAbsent(HiveOf(f[1]), f[2], f[3], f[4], err);
             else if (k == "REGKEY" && f.size() >= 3)
                 counted = false;     // keys are recreated by their REGVAL lines; empty keys are not worth restoring
+            else if (k == "WALLPAPER" && f.size() >= 2)
+                ok = e.SetWallpaper(W(f[1]), err);
             else if (k == "SVCSTART" && f.size() >= 3)
                 ok = e.RestoreServiceStart(f[1], (uint32_t)strtoul(f[2].c_str(), nullptr, 10), err);
             else if (k == "TASKEN" && f.size() >= 3)
@@ -238,8 +242,18 @@ namespace xo
             else counted = false;
 
             if (!counted) continue;
-            if (ok) restored++;
+            if (ok)
+            {
+                if ((k == "REGVAL" || k == "REGNONE") && f[1] == "HKCU" && Lower(f[2]) == "control panel\\cursors")
+                    reloadCursors = true;
+                restored++;
+            }
             else { failed++; say("  ! " + err); }
+        }
+        if (reloadCursors && trusted)
+        {
+            std::string err;
+            if (!e.ReloadCursors(err)) { failed++; say("  ! " + err); }
         }
         // Only a fully successful undo closes the session; otherwise it stays available to retry.
         if (failed == 0)

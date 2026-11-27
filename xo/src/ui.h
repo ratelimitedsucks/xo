@@ -31,6 +31,7 @@ namespace ui
     inline float S(double v) { return S((float)v); }
     inline float Sf(float v) { return v * scale; }
     float Dt();
+    bool MotionEnabled();
 
     // colour
     ImU32 A(ImU32 col, float alphaMul);

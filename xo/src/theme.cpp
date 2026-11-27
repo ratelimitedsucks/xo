@@ -11,9 +11,9 @@ namespace xo
     }
 
     const ThemeDef kThemes[] = {
-        { "Carbon", "Graphite black with a volt accent", false,
-          C(0x0C0D0F), C(0x0F1013), C(0x141519), C(0x1A1C21), C(0x1C1E24), C(0x222429), C(0x2E3138),
-          C(0xEDEEF0), C(0xA6AAB2), C(0x6F737C), C(0x464A52), C(0xC8F55A), C(0xF5B640), C(0xFF5C5C), C(0x5BD69B) },
+        { "Carbon", "Black surfaces, white controls and crisp gray text", false,
+          C(0x0A0A0A), C(0x101010), C(0x161616), C(0x202020), C(0x242424), C(0x303030), C(0x414141),
+          C(0xFAFAFA), C(0xD4D4D4), C(0xA7A7A7), C(0x858585), C(0xF2F2F2), C(0xEDBF6F), C(0xFF8585), C(0x75D9AF) },
         { "Ember", "Graphite black with a signal orange", false,
           C(0x0D0C0C), C(0x110F0F), C(0x171514), C(0x1D1A19), C(0x201D1B), C(0x262220), C(0x332E2B),
           C(0xF0EDEB), C(0xADA6A1), C(0x76706B), C(0x4B4643), C(0xFF7A33), C(0xF5C04A), C(0xFF5A5F), C(0x5BD69B) },

@@ -273,7 +273,7 @@ namespace views
             std::string st = g_app.scanned ? "Scanned " + g_app.scanStamp.substr(11, 5) : std::string("Not scanned");
             if (!g_app.demo) st += Fmt("  \xC2\xB7  build %u", Sys().build);
             else st += "  \xC2\xB7  build 26200";
-            Text(dl, FMono, 11.0f, ImVec2(x, yy + S(1)), P.mute, st.c_str());
+            TextClip(dl, FMono, 11.0f, ImVec2(x, yy + S(1)), b.x - x - S(44), P.mute, st.c_str());
             if (IconButton("##rescan", ImVec2(b.x - S(26), yy + S(7)), 24, GRefresh, 0, 11.0f) && !g_app.Busy()) g_app.StartScan();
             Tooltip("Scan again");
         }
@@ -373,6 +373,25 @@ namespace views
         case View::Bench:    BenchPage(ca, cb); break;
         case View::Look:     LookPage(ca, cb); break;
         case View::Debloat:  DebloatPage(ca, cb); break;
+        }
+        static View lastView = g_ui.view;
+        static Category lastCategory = g_ui.cat;
+        static double started = -1;
+        if (lastView != g_ui.view || (g_ui.view == View::Category && lastCategory != g_ui.cat))
+        {
+            lastView = g_ui.view;
+            lastCategory = g_ui.cat;
+            started = ImGui::GetTime();
+        }
+        if (MotionEnabled() && started >= 0)
+        {
+            const float remaining = 1.0f - (float)((ImGui::GetTime() - started) / 0.20);
+            if (remaining > 0)
+            {
+                ImDrawList* foreground = ImGui::GetForegroundDrawList();
+                foreground->AddRectFilled(ca, cb, A(P.bg, 0.36f * remaining * remaining));
+                w.RequestFrames(2);
+            }
         }
         dl->PopClipRect();
         if (barH > 0.5f) ActionBar(ImGui::GetWindowDrawList(), ImVec2(S(kSideW), H - barH), ImVec2(W, H - barH + S(kBarH)));

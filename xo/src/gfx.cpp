@@ -57,7 +57,7 @@ namespace gfx
         return t;
     }
 
-    Texture LoadPng(const wchar_t* path)
+    Texture LoadImage(const wchar_t* path)
     {
         Texture t;
         IWICImagingFactory* wic = nullptr;

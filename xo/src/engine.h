@@ -78,6 +78,8 @@ namespace xo
         // System helpers (no-ops in sandbox mode)
         bool  CreateRestorePoint(const std::string& description, std::string& err);
         void  BroadcastSettingsChange();
+        bool  SetWallpaper(const std::wstring& path, std::string& err);
+        bool  ReloadCursors(std::string& err);
         bool  RestartExplorer(std::string& err);
 
         // Undo support used by Journal::Undo

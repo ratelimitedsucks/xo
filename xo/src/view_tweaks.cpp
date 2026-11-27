@@ -60,7 +60,7 @@ namespace views
         if (it != cache.end()) return it->second ? &it->second : nullptr;
         Texture t;
         std::wstring p = ExeDir() + L"\\previews\\" + W(id) + L".png";
-        if (FileExists(p)) t = gfx::LoadPng(p.c_str());
+        if (FileExists(p)) t = gfx::LoadImage(p.c_str());
         cache[id] = t;
         return cache[id] ? &cache[id] : nullptr;
     }

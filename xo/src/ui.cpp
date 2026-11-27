@@ -74,6 +74,16 @@ namespace ui
 
     bool HasMark(const std::string& key) { return g_marks.count(key) != 0; }
 
+    bool MotionEnabled()
+    {
+        static const bool windowsAllowsMotion = [] {
+            BOOL enabled = TRUE;
+            SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0);
+            return enabled != FALSE;
+        }();
+        return !instant && xo::g_set.motion && windowsAllowsMotion;
+    }
+
     float Dt()
     {
         float dt = ImGui::GetIO().DeltaTime;
@@ -105,7 +115,7 @@ namespace ui
         auto it = g_anim.try_emplace(id, AnimState{ target, g_frame }).first;
         AnimState& a = it->second;
         a.frame = g_frame;
-        if (instant || !xo::g_set.motion) { a.v = target; return target; }
+        if (!MotionEnabled()) { a.v = target; return target; }
         float d = target - a.v;
         if (fabsf(d) < 0.002f) a.v = target;
         else
@@ -140,13 +150,15 @@ namespace ui
         }
     }
 
+    static float TextPixels(float size) { return size * scale * (size <= 16 ? 1.08f : 1.0f); }
+
     static float Track(float t) { return t == 0.0f ? 0.0f : t * scale; }
 
     ImVec2 Measure(int f, float size, const char* t, const char* end, float tracking)
     {
         ImFont* fn = Font(f);
         if (!end) end = t + strlen(t);
-        ImVec2 sz = fn->CalcTextSizeA(size * scale, FLT_MAX, 0.0f, t, end);
+        ImVec2 sz = fn->CalcTextSizeA(TextPixels(size), FLT_MAX, 0.0f, t, end);
         if (tracking != 0.0f)
         {
             int n = 0;
@@ -160,7 +172,7 @@ namespace ui
     {
         if (!t || (col >> 24) == 0) return;
         ImFont* fn = Font(f);
-        const float px = size * scale;
+        const float px = TextPixels(size);
         if (!end) end = t + strlen(t);
         pos.x = floorf(pos.x + 0.5f); pos.y = floorf(pos.y + 0.5f);
         if (tracking == 0.0f) { dl->AddText(fn, px, pos, col, t, end); return; }
@@ -193,7 +205,7 @@ namespace ui
     {
         if (maxW <= 0) return;
         ImFont* fn = Font(f);
-        const float px = size * scale;
+        const float px = TextPixels(size);
         const char* end = t + strlen(t);
         if (fn->CalcTextSizeA(px, FLT_MAX, 0.0f, t, end).x <= maxW) { Text(dl, f, size, pos, col, t, end); return; }
         static const char ell[] = "\xE2\x80\xA6";
@@ -209,14 +221,14 @@ namespace ui
     float WrapHeight(int f, float size, float width, const char* t)
     {
         if (!t || !*t) return 0;
-        return Font(f)->CalcTextSizeA(size * scale, FLT_MAX, width, t).y;
+        return Font(f)->CalcTextSizeA(TextPixels(size), FLT_MAX, width, t).y;
     }
 
     float TextWrap(ImDrawList* dl, int f, float size, ImVec2 pos, float width, ImU32 col, const char* t)
     {
         if (!t || !*t) return 0;
         pos.x = floorf(pos.x + 0.5f); pos.y = floorf(pos.y + 0.5f);
-        dl->AddText(Font(f), size * scale, pos, col, t, nullptr, width);
+        dl->AddText(Font(f), TextPixels(size), pos, col, t, nullptr, width);
         return WrapHeight(f, size, width, t);
     }
 
@@ -286,20 +298,22 @@ namespace ui
     {
         dl->AddRectFilled(a, b, track, S(1));
         const float w = b.x - a.x, seg = w * 0.28f;
-        const float t = (float)fmod(ImGui::GetTime() * 0.9, 1.0);
+        const bool animate = MotionEnabled();
+        const float t = animate ? (float)fmod(ImGui::GetTime() * 0.9, 1.0) : 0.5f;
         float x0 = a.x + (w + seg) * t - seg, x1 = x0 + seg;
         if (x0 < a.x) x0 = a.x;
         if (x1 > b.x) x1 = b.x;
         if (x1 > x0) dl->AddRectFilled(ImVec2(x0, a.y), ImVec2(x1, b.y), col, S(1));
-        if (g_win) g_win->RequestFrames(2);
+        if (animate && g_win) g_win->RequestFrames(2);
     }
 
     void Spinner(ImDrawList* dl, ImVec2 c, float r, ImU32 col)
     {
-        const float t = (float)ImGui::GetTime() * 5.0f;
+        const bool animate = MotionEnabled();
+        const float t = animate ? (float)ImGui::GetTime() * 5.0f : 0.0f;
         dl->PathArcTo(c, r, t, t + 4.2f, 24);
         dl->PathStroke(col, S(2) < 1.5f ? 1.5f : S(2));
-        if (g_win) g_win->RequestFrames(2);
+        if (animate && g_win) g_win->RequestFrames(2);
     }
 
     void CheckMark(ImDrawList* dl, ImVec2 c, float size, ImU32 col, float thick)
@@ -383,7 +397,11 @@ namespace ui
         bool hov = false, held = false;
         bool pressed = Hit(id, pos, size, &hov, &held, enabled);
         Mark(std::string("btn:") + id);
-        const float h = Anim(ImGui::GetItemID(), hov && enabled ? (held ? 1.5f : 1.0f) : 0.0f, 20.0f);
+        const ImGuiID buttonId = ImGui::GetItemID();
+        const float h = Anim(buttonId, hov && enabled ? 1.0f : 0.0f, 20.0f);
+        const float push = MotionEnabled() ? Anim(Id("button-press", buttonId), held && enabled ? 1.0f : 0.0f, 30.0f) : 0.0f;
+        pos.y += S(2) * push;
+        size.y -= S(2) * push;
         ImDrawList* dl = ImGui::GetWindowDrawList();
         const ImVec2 b(pos.x + size.x, pos.y + size.y);
         const float r = S(4);
@@ -496,6 +514,7 @@ namespace ui
             bool hov = false;
             ImGui::PushID(i);
             if (Hit("##s", sp, ImVec2(segW, h), &hov) && *v != i) { *v = i; changed = true; }
+            if (recordMarks) Mark(std::string("seg:") + id + ":" + std::to_string(i));
             ImGui::PopID();
             const float sel = 1.0f - fabsf(ax - (float)i);
             TextC(dl, FSemi, 12.5f, ImVec2(sp.x + segW * 0.5f, pos.y + h * 0.5f - S(1)), Mix(hov ? P.text : P.mute, P.text, sel), labels[i]);

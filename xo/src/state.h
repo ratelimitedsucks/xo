@@ -27,7 +27,7 @@ namespace xo
     enum class LogLevel : uint8_t { Info, Step, Ok, Warn, Error };
     struct LogLine { std::string time, text; LogLevel level = LogLevel::Info; };
 
-    enum class JobKind : uint8_t { None, Scan, Apply, Undo, Explorer, Bench, Fps, Look };
+    enum class JobKind : uint8_t { None, Scan, Apply, Undo, Explorer, Bench, Fps, Look, Appearance };
 
     struct JobStatus
     {
@@ -88,6 +88,9 @@ namespace xo
         std::vector<std::pair<std::string, std::string>> lookResult;
         void RefreshLook();
         void StartLook(bool install);
+        look::AppearanceAssets appearanceAssets;
+        look::Result appearanceResult;
+        void StartAppearance(const look::Appearance& selection);
         std::vector<JournalSession> sessions;
         bool                scanned = false;
         std::string         scanStamp;
@@ -161,6 +164,7 @@ namespace xo
         bool        previewAfter = true;
         float       scrollTo = -1;              // pending scroll for the list
         int         scrollToRow = -1;           // bring this row into view on the next frame
+        int         wallpaperChoice = 0, pointerChoice = 0;
         bool        focusSearch = false;        // Ctrl+F
     };
     extern UiState g_ui;

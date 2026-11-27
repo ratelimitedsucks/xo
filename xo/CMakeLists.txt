@@ -48,6 +48,7 @@ add_library(xocore STATIC
     src/engine.cpp
     src/journal.cpp
     src/look.cpp
+    src/look_appearance.cpp
     src/sandbox.cpp
     src/sysinfo.cpp
     src/util.cpp)

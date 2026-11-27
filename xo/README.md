@@ -46,7 +46,14 @@ plus `dist\xo-cli.exe` for scripts.
   **Remove what XO installed** takes them away again. Full spec: `docs/LOOK-TOOLS.md`.
 - **Fast, language-independent detection**: registry, Service Control Manager, Task Scheduler COM and WinRT
   PackageManager. No command output is parsed. A full scan takes well under a second.
-- **Five themes** (Carbon, Ember, Glacier, Crimson, Paper) plus 8 accents, UI scale, density and motion settings.
+- **Wallpaper and pointers**. In **X-Lite look**, select the X-Lite wallpaper, Windows Default,
+  Dark Elegant or Dark Crystal and click **Apply appearance**. You can change either setting independently.
+  XO checks the local media in the `appearance` folder beside the executable. The wallpaper file is
+  `img0.jpg`, and the two dark pointer sets use the original `DarkElegant` and `DarkCrystal` directories.
+  XO keeps the applied media in your local profile. Activity can restore a prior static wallpaper and
+  the prior pointer values. Use Windows Personalization to restore a slideshow or per-monitor setup.
+- **Five themes** (black-and-white Carbon, Ember, Glacier, Crimson, Paper), eight accents, UI scale,
+  density and motion settings. XO follows the Windows reduced-motion setting.
 
 ## Running it
 
