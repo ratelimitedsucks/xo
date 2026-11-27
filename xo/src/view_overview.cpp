@@ -1,6 +1,5 @@
-// Overview: score instrument, this-PC card, presets, category breakdown.
+// Dashboard for scans, presets, and quick access to the desktop tools.
 #include "views.h"
-#include "settings.h"
 #include "sysinfo.h"
 #include "ui.h"
 #include "util.h"
@@ -10,198 +9,110 @@ using namespace xo;
 
 namespace views
 {
-    static void Card(ImDrawList* dl, ImVec2 a, ImVec2 b, bool hover = false)
+    static void Surface(ImDrawList* dl, ImVec2 a, ImVec2 b, float hover = 0)
     {
-        dl->AddRectFilled(a, b, hover ? P.cardHi : P.card, S(6));
-        dl->AddRect(a, b, hover ? P.line2 : P.line, S(6), 1.0f);
+        dl->AddRectFilled(a, b, Mix(P.card, P.cardHi, hover), S(15));
+        dl->AddRect(a, b, Mix(P.line, P.line2, hover), S(15));
     }
 
     void Overview(ImVec2 a, ImVec2 b)
     {
-        ImVec2 o = BeginScroll("##overview", a, ImVec2(b.x - a.x, b.y - a.y));
+        const ImVec2 origin = BeginScroll("##overview", a, ImVec2(b.x - a.x, b.y - a.y));
         ImDrawList* dl = ImGui::GetWindowDrawList();
-        const float padX = S(36);
-        const float x0 = o.x + padX;
-        const float W = b.x - a.x - padX * 2 - S(6);
-        float y = o.y + S(30);
+        const float x = origin.x + S(32), width = b.x - a.x - S(72), gap = S(16);
+        float y = origin.y + S(29);
+        const float heroH = S(226);
+        const ImVec2 hero(x, y), heroEnd(x + width, y + heroH);
+        const bool scanning = g_app.job.kind == JobKind::Scan;
+        const ImU32 heroBg = P.light ? IM_COL32(32, 47, 152, 255) : Mix(P.panel, P.accent, .25f);
+        const ImU32 heroInk = IM_COL32(255, 255, 255, 255);
+        dl->AddRectFilled(hero, heroEnd, heroBg, S(22));
+        const float metricW = fminf(width * .36f, S(370));
+        const ImVec2 metricStart(heroEnd.x - metricW - S(19), hero.y + S(18));
+        const ImVec2 metricEnd(heroEnd.x - S(19), heroEnd.y - S(18));
+        dl->AddRectFilled(metricStart, metricEnd, A(heroInk, .12f), S(16));
+        dl->AddRect(metricStart, metricEnd, A(heroInk, .28f), S(16));
+        const float hx = hero.x + S(30), titleW = metricStart.x - hx - S(20);
+        TextClip(dl, FDispBold, width > S(820) ? 45.f : 31.f, ImVec2(hx, y + S(25)), titleW, heroInk, "Make Windows yours");
+        const std::string os = g_app.demo ? "Windows 11 Pro · Sandbox" : Sys().product + " · Build " + std::to_string(Sys().build);
+        TextClip(dl, FSemi, 15, ImVec2(hx, y + S(97)), titleW, A(heroInk, .92f), os.c_str());
+        TextWrap(dl, FBody, 15, ImVec2(hx, y + S(129)), titleW, A(heroInk, .88f),
+                 "Choose which Windows tweaks to apply, remove optional apps, and preview desktop changes.");
+        if (Button("##rescan2", ImVec2(hx, y + S(177)), ImVec2(ButtonW("Scan this PC", GRefresh) + S(11), S(35)),
+                   scanning ? "Scanning…" : "Scan this PC", P.light ? 1 : 0, !g_app.Busy(), GRefresh))
+            g_app.StartScan();
 
-        // ---- hero: score instrument + this PC ---------------------------------------------
-        const float heroH = S(268);
-        const float gap = S(16);
-        const float sideW = std::max(S(300), W * 0.34f);
-        const float scoreW = W - sideW - gap;
+        const float mx = metricStart.x + S(19), mw = metricW - S(38);
+        TextClip(dl, FSemi, 16, ImVec2(mx, y + S(38)), mw, heroInk, "Configuration score");
+        const float shown = Anim(Id("dashboard-score"), g_app.scanned ? (float)g_app.Score() : 0.0f, 8);
+        Text(dl, FDispBold, 56, ImVec2(mx, y + S(64)), heroInk,
+             g_app.scanned ? Fmt("%d%%", (int)(shown + .5f)).c_str() : "--");
+        if (scanning)
         {
-            const ImVec2 ha(x0, y), hb(x0 + scoreW, y + heroH);
-            Card(dl, ha, hb);
-            dl->PushClipRect(ha, hb, true);
-            Grid(dl, ImVec2(ha.x + scoreW * 0.52f, ha.y), hb, S(14), A(P.text, P.light ? 0.10f : 0.055f));
-            dl->PopClipRect();
-            const float px = ha.x + S(28);
-            Caps(dl, ImVec2(px, ha.y + S(24)), P.accent, "OPTIMIZATION", 11.0f);
-
-            const int score = g_app.Score();
-            const float shown = Anim(Id("##score"), g_app.scanned ? (float)score : 0.0f, 6.0f);
-            char num[16]; snprintf(num, sizeof(num), "%d", (int)(shown + 0.5f));
-            const ImVec2 ns = Measure(FDispBold, 96.0f, num);
-            Text(dl, FDispBold, 96.0f, ImVec2(px - S(4), ha.y + S(36)), g_app.scanned ? P.text : P.faint, num);
-            Text(dl, FDispSemi, 30.0f, ImVec2(px + ns.x + S(2), ha.y + S(56)), P.mute, "%");
-            const char* verdict = !g_app.scanned ? "Reading this PC\xE2\x80\xA6" : score >= 85 ? "Tuned. Little left to do." :
-                                  score >= 55 ? "Good, with room to tighten." : score >= 25 ? "Mostly stock Windows." : "Stock Windows. Lots to gain.";
-            Text(dl, FSemi, 14.0f, ImVec2(px + ns.x + S(36), ha.y + S(68)), P.text, verdict);
-            Text(dl, FBody, 12.5f, ImVec2(px + ns.x + S(36), ha.y + S(90)), P.mute, "Share of reversible tweaks already in place");
-
-            // tick meter across the bottom: applied + partial
-            int partial = 0;
-            for (const Row& r : g_app.rows) partial += r.state == State::Partial && r.t->tier != Tier::Destructive;
-            const float frac = shown / 100.0f;
-            TickMeter(dl, ImVec2(px, hb.y - S(74)), ImVec2(hb.x - S(28), hb.y - S(50)), frac, 60, P.accent, P.line2);
-
-            // stat strip
-            int applied = g_app.CountState(State::Applied) + g_app.CountState(State::NotPresent);
-            int avail = g_app.CountState(State::NotApplied) + g_app.CountState(State::Partial);
-            int na = g_app.CountState(State::NotApplicable);
-            struct Stat { const char* k; int v; ImU32 c; } stats[] = {
-                { "APPLIED", applied, P.text }, { "AVAILABLE", avail, P.text }, { "PENDING", g_app.PendingCount(), g_app.PendingCount() ? P.accent : P.text },
-                { "NOT FOR THIS PC", na, P.mute },
-            };
-            float sx = px;
-            for (const Stat& s : stats)
-            {
-                char v[16]; snprintf(v, sizeof(v), "%d", s.v);
-                const float vw = Measure(FDispSemi, 18.0f, v).x;
-                Text(dl, FDispSemi, 18.0f, ImVec2(sx, hb.y - S(38)), g_app.scanned ? s.c : P.faint, v);
-                const float kw = Caps(dl, ImVec2(sx + vw + S(8), hb.y - S(33)), P.faint, s.k, 10.0f);
-                sx += vw + S(8) + kw + S(26);
-            }
+            const float actual = g_app.job.total > 0 ? float(g_app.job.done) / g_app.job.total : 0;
+            if (actual > 0) Bar(dl, ImVec2(mx, y + S(142)), ImVec2(mx + mw, y + S(153)), Anim(Id("overview-scan"), actual, 14), heroInk, A(heroInk, .20f));
+            else Indeterminate(dl, ImVec2(mx, y + S(142)), ImVec2(mx + mw, y + S(153)), heroInk, A(heroInk, .20f));
+            TextClip(dl, FBody, 13, ImVec2(mx, y + S(166)), mw, heroInk, g_app.job.current.c_str());
         }
+        else
         {
-            const ImVec2 sa(x0 + scoreW + gap, y), sb(x0 + W, y + heroH);
-            Card(dl, sa, sb);
-            const float px = sa.x + S(24), pw = sb.x - sa.x - S(48);
-            float yy = sa.y + S(24);
-            Caps(dl, ImVec2(px, yy), P.faint, "THIS PC", 11.0f);
-            yy += S(24);
-            std::string os = g_app.demo ? "Windows 11 Pro 25H2" : Sys().product + (Sys().displayVersion.empty() ? "" : " " + Sys().displayVersion);
-            TextClip(dl, FDispSemi, 19.0f, ImVec2(px, yy), pw, P.text, os.c_str());
-            yy += S(28);
-            std::string build = g_app.demo ? "Build 26200.7019  \xC2\xB7  sandboxed demo" : Fmt("Build %u.%u  \xC2\xB7  %s", Sys().build, Sys().ubr, Sys().computer.c_str());
-            TextClip(dl, FMono, 11.5f, ImVec2(px, yy), pw, P.mute, build.c_str());
-            yy += S(30);
-
-            auto kv = [&](const char* k, const char* v, ImU32 vc) {
-                Text(dl, FBody, 12.5f, ImVec2(px, yy), P.mute, k);
-                TextR(dl, FSemi, 12.5f, ImVec2(px + pw, yy), vc, v);
-                yy += S(24);
-                Hairline(dl, px, px + pw, yy - S(5), P.line);
-            };
-            const bool elevated = g_app.demo || Sys().elevated;
-            kv("Rights", elevated ? (g_app.demo ? "Sandbox" : (Sys().otherAccount ? "Other admin account" : "Administrator")) : "Read-only",
-               elevated && !Sys().otherAccount ? P.accent : P.warn);
-            kv("Tweaks in catalog", std::to_string(g_app.rows.size()).c_str(), P.text);
-            kv("Undo sessions", std::to_string(g_app.sessions.size()).c_str(), P.text);
-            kv("Restore point first", g_set.restorePoint ? "On" : "Off", g_set.restorePoint ? P.text : P.warn);
-            yy += S(4);
-            const float bw = (pw - S(8)) * 0.5f;
-            if (Button("##rescan2", ImVec2(px, sb.y - S(50)), ImVec2(bw, S(32)), g_app.job.kind == JobKind::Scan ? "Scanning" : "Rescan", 0, !g_app.Busy(), GRefresh))
-                g_app.StartScan();
-            if (Button("##activity", ImVec2(px + bw + S(8), sb.y - S(50)), ImVec2(bw, S(32)), "Undo history", 0, true, GHistory))
-                Navigate(View::Activity);
-        }
-        y += heroH + S(40);
-
-        // ---- presets -------------------------------------------------------------------------
-        Caps(dl, ImVec2(x0, y), P.mute, "PRESETS", 11.0f);
-        TextR(dl, FBody, 12.5f, ImVec2(x0 + W, y - S(2)), P.faint, "Staging a preset only marks changes. Nothing happens until you apply.");
-        y += S(26);
-        {
-            const int n = kPresetCount;
-            const float cw = (W - S(12) * (float)(n - 1)) / (float)n;
-            const float ch = S(176);
-            for (int i = 0; i < n; i++)
-            {
-                const PresetInfo& p = kPresets[i];
-                const ImVec2 ca(x0 + (cw + S(12)) * (float)i, y), cb(ca.x + cw, y + ch);
-                int total = 0, todo = 0, staged = 0, destructive = 0;
-                for (const Row& r : g_app.rows)
-                {
-                    if (!InPreset(*r.t, p)) continue;
-                    total++;
-                    if (r.t->tier == Tier::Destructive) destructive++;
-                    if (r.pending > 0) staged++;
-                    else if (g_app.CanToggle(r) && !(r.state == State::Applied || r.state == State::NotPresent)) todo++;
-                }
-                ImGui::PushID(i);
-                bool hov = false;
-                ImGui::SetNextItemAllowOverlap();
-                Hit("##card", ca, ImVec2(cw, ch), &hov);
-                const float hv = Anim(ImGui::GetItemID(), hov ? 1.0f : 0.0f, 20.0f);
-                Card(dl, ca, cb, hv > 0.5f);
-                const float px = ca.x + S(18), pw = cw - S(36);
-                char idx[8]; snprintf(idx, sizeof(idx), "P%d", i + 1);
-                Text(dl, FMono, 11.0f, ImVec2(px, ca.y + S(18)), p.bit == 0 ? P.danger : P.faint, idx);
-                if (p.bit == 0) TextR(dl, FBody, 11.5f, ImVec2(cb.x - S(18), ca.y + S(17)), P.danger, Fmt("%d risky", destructive).c_str());
-                Text(dl, FDispSemi, 19.0f, ImVec2(px, ca.y + S(38)), P.text, p.name);
-                TextWrap(dl, FBody, 12.5f, ImVec2(px, ca.y + S(66)), pw, P.mute, p.blurb);
-                const std::string cnt = Fmt("%d tweaks  \xC2\xB7  %d to do", total, todo);
-                Text(dl, FMono, 11.0f, ImVec2(px, cb.y - S(66)), P.dim, cnt.c_str());
-                const char* label = staged && !todo ? "Staged" : todo ? "Stage" : "All set";
-                char lab[40]; snprintf(lab, sizeof(lab), todo ? "%s %d" : "%s", label, todo);
-                if (Button("##stage", ImVec2(px, cb.y - S(46)), ImVec2(pw, S(32)), lab, todo ? (p.bit ? 1 : 2) : 0, todo > 0 && !g_app.Busy()))
-                {
-                    g_app.StagePreset(p);
-                    if (p.bit == 0) g_ui.tierFilter = 0;
-                }
-                Mark(std::string("preset:") + p.id);
-                if (p.bit == 0) Tooltip("Stages everything the X-Lite image does, including Defender off, Windows Update off, service deletion and whole-drive compression. You will be asked to confirm.");
-                ImGui::PopID();
-            }
-            y += ch + S(40);
+            const std::string status = g_app.scanned ? "Scanned at " + g_app.scanStamp.substr(11, 5) : "Ready to scan";
+            TextClip(dl, FBody, 14, ImVec2(mx, y + S(142)), mw, A(heroInk, .9f), status.c_str());
+            TextClip(dl, FBody, 13, ImVec2(mx, y + S(168)), mw, A(heroInk, .84f), "Reversible tweaks in place");
         }
 
-        // ---- categories ------------------------------------------------------------------------
-        Caps(dl, ImVec2(x0, y), P.mute, "BY CATEGORY", 11.0f);
-        y += S(26);
+        y += heroH + S(18);
+        const float cardW = (width - gap * 2) / 3;
+        struct Shortcut { const char* label; const char* hint; View view; ImWchar icon; };
+        constexpr Shortcut shortcuts[] = {
+            { "Tune Windows", "Browse settings by category", View::Category, GSettings },
+            { "Appearance", "Pick wallpaper and pointers", View::Look, GPaint },
+            { "Desktop preview", "Compare before and after", View::Preview, GView },
+        };
+        for (int i = 0; i < 3; ++i)
         {
-            const int cols = W > S(980) ? 4 : 3;
-            const float cw = (W - S(12) * (float)(cols - 1)) / (float)cols;
-            const float ch = S(86);
-            for (int c = 0; c < (int)Category::Count; c++)
-            {
-                const int col = c % cols, row = c / cols;
-                const ImVec2 ca(x0 + (cw + S(12)) * (float)col, y + (ch + S(12)) * (float)row), cb(ca.x + cw, ca.y + ch);
-                ImGui::PushID(c + 100);
-                bool hov = false;
-                if (Hit("##cat", ca, ImVec2(cw, ch), &hov)) Navigate(View::Category, (Category)c);
-                const float hv = Anim(ImGui::GetItemID(), hov ? 1.0f : 0.0f, 20.0f);
-                Card(dl, ca, cb, hv > 0.5f);
-                int applied = 0;
-                const int total = g_app.CountIn((Category)c, &applied);
-                char num[8]; snprintf(num, sizeof(num), "%02d", c + 1);
-                Text(dl, FMono, 11.0f, ImVec2(ca.x + S(16), ca.y + S(16)), Mix(P.faint, P.accent, hv), num);
-                Text(dl, FSemi, 14.0f, ImVec2(ca.x + S(42), ca.y + S(13)), P.text, CatInfo((Category)c).label);
-                char frac[32]; snprintf(frac, sizeof(frac), "%d/%d", applied, total);
-                TextR(dl, FMono, 11.0f, ImVec2(cb.x - S(16), ca.y + S(16)), P.mute, frac);
-                const float f = total ? (float)applied / (float)total : 0.0f;
-                TickMeter(dl, ImVec2(ca.x + S(16), cb.y - S(30)), ImVec2(cb.x - S(16), cb.y - S(18)), g_app.scanned ? f : 0.0f, 24, P.accent, P.line2);
-                ImGui::PopID();
-            }
-            const int rowsN = ((int)Category::Count + cols - 1) / cols;
-            y += (ch + S(12)) * (float)rowsN + S(30);
+            const auto& item = shortcuts[i];
+            const ImVec2 card(x + (cardW + gap) * i, y), end(card.x + cardW, card.y + S(86));
+            ImGui::PushID(i);
+            bool hovered = false;
+            if (Hit("##shortcut", card, ImVec2(cardW, S(86)), &hovered)) Navigate(item.view);
+            const float hover = Anim(ImGui::GetItemID(), hovered ? 1.f : 0.f, 18);
+            Surface(dl, card, end, hover);
+            const float left = card.x + S(17);
+            const ImVec2 badge(left + S(18), card.y + S(27));
+            dl->AddCircleFilled(badge, S(17), A(P.accent, .11f + hover * .07f), 28);
+            Icon(dl, 15, badge, P.accent, item.icon);
+            TextClip(dl, FSemi, 17, ImVec2(left + S(46), card.y + S(14)), cardW - S(80), P.text, item.label);
+            TextClip(dl, FBody, 14, ImVec2(left, card.y + S(52)), cardW - S(34), P.dim, item.hint);
+            ImGui::PopID();
         }
+        y += S(109);
 
-        // ---- footer ---------------------------------------------------------------------------------
-        Hairline(dl, x0, x0 + W, y, P.line);
-        y += S(16);
-        int xl = 0, ms = 0, cm = 0;
-        for (const Row& r : g_app.rows)
+        Text(dl, FDispBold, 24, ImVec2(x, y), P.text, "Presets");
+        y += S(43);
+        const int cols = width >= S(760) ? 3 : width >= S(440) ? 2 : 1;
+        const float cw = (width - gap * (cols - 1)) / cols, ch = S(151);
+        for (int i = 0; i < kPresetCount; ++i)
         {
-            if (r.t->src == Source::Microsoft) ms++;
-            else if (r.t->src == Source::Community) cm++;
-            else xl++;
+            const auto& preset = kPresets[i];
+            const ImVec2 start(x + (i % cols) * (cw + gap), y + (i / cols) * (ch + gap));
+            const ImVec2 end(start.x + cw, start.y + ch);
+            Surface(dl, start, end);
+            const float textX = start.x + S(16), textW = cw - S(32);
+            TextClip(dl, FSemi, 17, ImVec2(textX, start.y + S(14)), textW, P.text, preset.name);
+            TextWrap(dl, FBody, 13.5f, ImVec2(textX, start.y + S(44)), textW, P.dim, preset.blurb);
+            int todo = 0;
+            for (const Row& row : g_app.rows)
+                todo += InPreset(*row.t, preset) && g_app.CanToggle(row) && !g_app.SwitchOn(row);
+            const std::string action = todo ? Fmt("Stage %d", todo) : "All set";
+            ImGui::PushID(i);
+            if (Button("##stage", ImVec2(textX, end.y - S(52)), ImVec2(textW, S(36)), action.c_str(),
+                       preset.bit ? 0 : 2, todo > 0 && !g_app.Busy()))
+                g_app.StagePreset(preset);
+            Mark(std::string("preset:") + preset.id);
+            ImGui::PopID();
         }
-        const std::string foot = Fmt("%d tweaks from the X-Lite Optimum 11 25H2 image  \xC2\xB7  %d documented Microsoft settings  \xC2\xB7  %d community  \xC2\xB7  Everything runs locally; XO sends nothing anywhere.", xl, ms, cm);
-        TextWrap(dl, FBody, 12.0f, ImVec2(x0, y), W, P.faint, foot.c_str());
-        y += S(50);
-        EndScroll(y - o.y);
+        y += ((kPresetCount + cols - 1) / cols) * (ch + gap) + S(8);
+        EndScroll(y - origin.y);
     }
 }

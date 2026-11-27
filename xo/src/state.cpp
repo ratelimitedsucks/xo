@@ -36,6 +36,7 @@ namespace xo
     {
         enum Type { LogE, StateE, ProgressE, ScanDoneE, SummaryE, DoneE, BenchE, BenchLiveE, LookLiveE, LookDoneE, AppearanceE } type = LogE;
         look::Result appearanceResult;
+        look::Appearance appearance;
         int idx = -1;
         State st = State::Unknown;
         std::vector<Probe> probes;
@@ -121,6 +122,9 @@ namespace xo
                     for (const auto& item : result.perTool)
                         LogMsg(item.second == "applied" ? LogLevel::Ok : LogLevel::Warn, item.first + ": " + item.second);
                     Event ev; ev.type = Event::AppearanceE; ev.appearanceResult = std::move(result);
+                    ev.appearance = look::ReadAppearance(e);
+                    for (const auto& item : ev.appearanceResult.perTool)
+                        if (item.first == "Wallpaper" && item.second == "applied") ev.appearance.wallpaper = true;
                     Post(std::move(ev));
                     break;
                 }
@@ -143,6 +147,7 @@ namespace xo
             Progress(0, (int)cat->size(), "Reading installed apps");
             e.RefreshPackages();
             Event ev; ev.type = Event::ScanDoneE;
+            ev.appearance = look::ReadAppearance(e);
             ev.states.resize(cat->size());
             ev.allProbes.resize(cat->size());
             for (size_t i = 0; i < cat->size(); i++)
@@ -605,6 +610,7 @@ namespace xo
                 break;
             case Event::ScanDoneE:
                 scanned = true;
+                currentAppearance = e.appearance;
                 for (size_t i = 0; i < rows.size() && i < e.states.size(); i++)
                 {
                     rows[i].state = e.states[i];
@@ -643,6 +649,7 @@ namespace xo
                 break;
             case Event::AppearanceE:
                 appearanceResult = std::move(e.appearanceResult);
+                currentAppearance = e.appearance;
                 RefreshSessions();
                 break;
             case Event::LookDoneE:

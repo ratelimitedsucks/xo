@@ -12,9 +12,9 @@ struct Fonts
 {
     ImFont* body = nullptr;         // Segoe UI
     ImFont* semi = nullptr;         // Segoe UI Semibold
-    ImFont* display = nullptr;      // Bahnschrift Regular
-    ImFont* displaySemi = nullptr;  // Bahnschrift SemiBold
-    ImFont* displayBold = nullptr;  // Bahnschrift Bold
+    ImFont* display = nullptr;      // Segoe UI
+    ImFont* displaySemi = nullptr;  // Segoe UI Semibold
+    ImFont* displayBold = nullptr;  // Segoe UI Bold
     ImFont* mono = nullptr;         // Consolas
     ImFont* icons = nullptr;        // Segoe Fluent Icons / MDL2 Assets
 };

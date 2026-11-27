@@ -1,5 +1,4 @@
-// XO — colour themes. The look: near-black carbon surfaces, hairline rules, one bright accent,
-// Bahnschrift display type, square-cornered controls. Five presets + a free accent choice.
+// Colour palettes and accents for the XO workspace.
 #pragma once
 #include "imgui.h"
 

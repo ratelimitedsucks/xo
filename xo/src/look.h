@@ -80,6 +80,7 @@ namespace xo::look
         bool darkElegant = false, darkCrystal = false;
     };
     AppearanceAssets FindAppearanceAssets();
+    Appearance ReadAppearance(Engine& engine);
     Result ApplyAppearance(const Appearance& selection, Engine& engine, const std::wstring& journalDir);
 
     // Building blocks (also unit-tested)

@@ -1,4 +1,4 @@
-// The window frame: title bar, sidebar, page area, pending-changes bar, modal layer.
+// Window chrome, workspace tabs, and pending changes.
 #include "views.h"
 #include "settings.h"
 #include "sysinfo.h"
@@ -13,9 +13,9 @@ using namespace xo;
 
 namespace views
 {
-    static const float kTitleH = 48.0f;
-    static const float kSideW = 236.0f;
-    static const float kBarH = 68.0f;
+    static const float kTitleH = 62.0f;
+    static const float kTabsH = 53.0f;
+    static const float kBarH = 78.0f;
 
     ImU32 TierColor(Tier t)
     {
@@ -44,7 +44,7 @@ namespace views
     void Navigate(View v, Category c)
     {
         g_ui.view = v;
-        g_ui.cat = c;
+        if (v == View::Category) g_ui.cat = c;
         g_ui.expanded = -1;
         g_ui.scrollTo = 0;
         if (v != View::Search) g_ui.search[0] = 0;
@@ -78,8 +78,8 @@ namespace views
     {
         float y = pos.y;
         if (kicker && *kicker) { Caps(dl, ImVec2(pos.x, y), P.accent, kicker, 11.0f); y += S(20); }
-        Text(dl, FDispSemi, 30.0f, ImVec2(pos.x - S(1), y), P.text, title);
-        y += S(40);
+        TextClip(dl, FDispBold, 38.0f, ImVec2(pos.x - S(1), y), width, P.text, title);
+        y += S(54);
         if (blurb && *blurb) y += TextWrap(dl, FBody, 13.5f, ImVec2(pos.x, y), width, P.dim, blurb) + S(4);
         return y - pos.y;
     }
@@ -93,17 +93,22 @@ namespace views
         Hairline(dl, 0, W, th - 1, P.line);
 
         // Mark + wordmark
-        const float mh = S(15);
-        Logo(dl, ImVec2(S(22), floorf((th - mh) * 0.5f)), mh, P.accent, P.text);
-        Caps(dl, ImVec2(S(22) + mh * 2.22f + S(12), floorf(th * 0.5f - S(7))), P.mute, "OPTIMIZER", 11.0f);
+        const float mh = S(12);
+        dl->AddRectFilled(ImVec2(S(22), S(12)), ImVec2(S(61), S(51)), P.accent, S(11));
+        Logo(dl, ImVec2(S(28), floorf((th - mh) * 0.5f)), mh, P.onAccent, P.onAccent);
+        Text(dl, FDispBold, 17, ImVec2(S(73), S(20)), P.text, "XO Optimizer");
 
         // Search, aligned with the page column
-        const float sx = S(kSideW) + S(36);
-        const float sw = S(340), sh = S(30);
+        const bool elevated = g_app.demo || Sys().elevated;
+        const char* admin = "Restart as admin";
+        const char* badge = g_app.demo ? "DEMO \xC2\xB7 SANDBOXED" : "ADMINISTRATOR";
+        const float privilegeWidth = elevated ? TagW(badge) + S(20) : ButtonW(admin, GShield);
+        const float sx = S(226);
+        const float sw = fmaxf(S(90), fminf(S(410), W - sx - S(170) - privilegeWidth)), sh = S(36);
         const ImVec2 sp(sx, floorf((th - sh) * 0.5f));
         const bool focus = g_ui.focusSearch;
         g_ui.focusSearch = false;
-        if (SearchBox("search", sp, sw, sh, g_ui.search, sizeof(g_ui.search), "Search tweaks, settings, services   (Ctrl+F)", focus))
+        if (SearchBox("search", sp, sw, sh, g_ui.search, sizeof(g_ui.search), "Find a tweak  (Ctrl+F)", focus))
         {
             if (g_ui.search[0]) { g_ui.view = View::Search; g_ui.expanded = -1; }
             else if (g_ui.view == View::Search) g_ui.view = View::Overview;
@@ -131,151 +136,69 @@ namespace views
         if (chrome("##close", GClose, true, false)) w.Close();
 
         // Privilege state
-        float rx = W - bw * 3 - S(14);
-        const bool elevated = g_app.demo || Sys().elevated;
+        const float rx = W - bw * 3 - S(14);
         if (elevated)
         {
-            const char* label = g_app.demo ? "DEMO \xC2\xB7 SANDBOXED" : "ADMINISTRATOR";
-            const float tw = TagW(label) + S(20);
-            const ImVec2 p(rx - tw, floorf((th - S(18)) * 0.5f));
+            const ImVec2 p(rx - privilegeWidth, floorf((th - S(18)) * 0.5f));
             Icon(dl, 11.0f, ImVec2(p.x + S(7), p.y + S(9)), g_app.demo ? P.warn : P.accent, GShield);
-            Tag(dl, ImVec2(p.x + S(20), p.y), label, g_app.demo ? P.warn : P.accent);
+            Tag(dl, ImVec2(p.x + S(20), p.y), badge, g_app.demo ? P.warn : P.accent);
         }
         else
         {
-            const char* label = "Restart as administrator";
-            const float bw2 = ButtonW(label, GShield);
-            const ImVec2 p(rx - bw2, floorf((th - S(30)) * 0.5f));
-            if (Button("##elev", p, ImVec2(bw2, S(30)), label, 0, true, GShield)) RestartAsAdmin();
+            const ImVec2 p(rx - privilegeWidth, floorf((th - S(36)) * 0.5f));
+            if (Button("##elev", p, ImVec2(privilegeWidth, S(36)), admin, 0, true, GShield)) RestartAsAdmin();
             Tooltip("XO is running without administrator rights. It can scan and change your own settings, but system-wide changes need it to restart as administrator (Windows will ask).");
-            NoDrag(p, ImVec2(p.x + bw2, p.y + S(30)));
-            rx = p.x - S(12);
-            const float tw = TagW("READ-ONLY");
-            Tag(dl, ImVec2(rx - tw, floorf((th - S(18)) * 0.5f)), "READ-ONLY", P.mute);
+            NoDrag(p, ImVec2(p.x + privilegeWidth, p.y + S(36)));
         }
     }
 
     // ------------------------------------------------------------------------------------------
-    static bool NavItem(ImDrawList* dl, const char* id, ImVec2 pos, float w, float h, bool sel, const char* num, ImWchar glyph,
-                        const char* label, const char* right)
+    static void WorkspaceTabs(ImDrawList* dl, float w)
     {
-        bool hov = false;
-        bool pressed = Hit(id, pos, ImVec2(w, h), &hov);
-        Mark(std::string("nav:") + (id + 2));
-        const ImGuiID aid = ImGui::GetItemID();
-        const float s = Anim(aid, sel ? 1.0f : 0.0f, 22.0f);
-        const float hv = Anim(aid + 1, hov ? 1.0f : 0.0f, 22.0f);
-        const ImVec2 b(pos.x + w, pos.y + h);
-        if (s > 0.01f || hv > 0.01f) dl->AddRectFilled(pos, b, A(P.text, 0.035f * hv + 0.055f * s), S(4));
-        if (s > 0.01f) dl->AddRectFilled(ImVec2(pos.x, pos.y + S(7)), ImVec2(pos.x + S(2), b.y - S(7)), A(P.accent, s), S(1));
-        const float cy = pos.y + h * 0.5f;
-        const ImU32 tc = Mix(Mix(P.dim, P.text, hv), P.text, s);
-        float x = pos.x + S(14);
-        if (num)
-        {
-            const ImVec2 ns = Measure(FMono, 11.5f, num);
-            Text(dl, FMono, 11.5f, ImVec2(x, cy - ns.y * 0.5f), Mix(P.faint, P.accent, s), num);
-            x += S(26);
-        }
-        else if (glyph)
-        {
-            Icon(dl, 13.0f, ImVec2(x + S(6), cy), Mix(P.mute, P.accent, s), glyph);
-            x += S(26);
-        }
-        const ImVec2 ls = Measure(s > 0.5f ? FSemi : FBody, 13.5f, label);
-        Text(dl, s > 0.5f ? FSemi : FBody, 13.5f, ImVec2(x, cy - ls.y * 0.5f - S(1)), tc, label);
-        if (right && *right)
-        {
-            const ImVec2 rs = Measure(FMono, 11.0f, right);
-            Text(dl, FMono, 11.0f, ImVec2(b.x - S(12) - rs.x, cy - rs.y * 0.5f), Mix(P.faint, P.mute, hv + s), right);
-        }
-        return pressed;
-    }
+        const float y = S(kTitleH);
+        const ImVec2 bottom(w, y + S(kTabsH));
+        dl->AddRectFilled(ImVec2(0, y), bottom, P.panel);
+        Hairline(dl, 0, w, bottom.y - 1, P.line);
 
-    static void Sidebar(ImDrawList* dl, ImVec2 a, ImVec2 b)
-    {
-        dl->AddRectFilled(a, b, P.panel);
-        VLine(dl, b.x - 1, a.y, b.y, P.line);
-        const float statusH = S(78);
-        ImVec2 o = BeginScroll("##side", a, ImVec2(b.x - a.x - 1, b.y - a.y - statusH));
-        ImDrawList* sdl = ImGui::GetWindowDrawList();
-        const float pad = S(12), iw = b.x - a.x - pad * 2 - 1, ih = S(30);
-        float y = o.y + S(14);
-        char right[32];
-
-        snprintf(right, sizeof(right), "%d%%", g_app.Score());
-        if (NavItem(sdl, "##ov", ImVec2(o.x + pad, y), iw, ih, g_ui.view == View::Overview, nullptr, GHome, "Overview", g_app.scanned ? right : ""))
-            Navigate(View::Overview);
-        y += ih + S(12);
-
-        Caps(sdl, ImVec2(o.x + pad + S(14), y), P.faint, "TWEAKS", 10.5f);
-        y += S(20);
-        for (int c = 0; c < (int)Category::Count; c++)
+        struct Destination { const char* id; const char* label; View view; };
+        static constexpr Destination tabs[] = {
+            { "ov", "Home", View::Overview },
+            { "tune", "Tune", View::Category },
+            { "db", "Debloat", View::Debloat },
+            { "lk", "Appearance", View::Look },
+            { "pv", "Preview", View::Preview },
+            { "bn", "Benchmark", View::Bench },
+            { "tk", "Toolkit", View::Toolkit },
+            { "ac", "History", View::Activity },
+            { "st", "Settings", View::Settings },
+        };
+        const float margin = S(22);
+        const float step = (w - margin * 2) / (float)std::size(tabs);
+        const float labelSize = step >= S(100) ? 14.f : 12.f;
+        float x = margin;
+        for (const Destination& tab : tabs)
         {
-            int applied = 0;
-            int total = g_app.CountIn((Category)c, &applied);
-            char num[8]; snprintf(num, sizeof(num), "%02d", c + 1);
-            if (g_app.scanned) snprintf(right, sizeof(right), "%d/%d", applied, total);
-            else snprintf(right, sizeof(right), "%d", total);
-            char id[16]; snprintf(id, sizeof(id), "##cat%d", c);
-            const bool sel = g_ui.view == View::Category && g_ui.cat == (Category)c;
-            if (NavItem(sdl, id, ImVec2(o.x + pad, y), iw, ih, sel, num, 0, CatInfo((Category)c).label, right))
-                Navigate(View::Category, (Category)c);
-            y += ih;
-        }
-        y += S(12);
-        Caps(sdl, ImVec2(o.x + pad + S(14), y), P.faint, "TOOLS", 10.5f);
-        y += S(20);
-        if (NavItem(sdl, "##db", ImVec2(o.x + pad, y), iw, ih, g_ui.view == View::Debloat, nullptr, GToolkit, "Debloat", ""))
-            Navigate(View::Debloat);
-        y += ih;
-        int toolkitN = 0;
-        for (const Row& r : g_app.rows) toolkitN += (r.t->flags & F_TOOLKIT) != 0;
-        snprintf(right, sizeof(right), "%d", toolkitN);
-        if (NavItem(sdl, "##tk", ImVec2(o.x + pad, y), iw, ih, g_ui.view == View::Toolkit, nullptr, GToolkit, "Toolkit", right)) Navigate(View::Toolkit);
-        y += ih;
-        {
-            int lk = 0;
-            for (const auto& s : g_app.lookState) lk += s.status == look::Status::Configured || s.status == look::Status::Installed;
-            if (NavItem(sdl, "##lk", ImVec2(o.x + pad, y), iw, ih, g_ui.view == View::Look, nullptr, GPaint, "X-Lite look", Fmt("%d/%d", lk, (int)look::Comp::Count).c_str()))
-                Navigate(View::Look);
-            y += ih;
-        }
-        if (NavItem(sdl, "##pv", ImVec2(o.x + pad, y), iw, ih, g_ui.view == View::Preview, nullptr, GView, "Desktop preview", "")) Navigate(View::Preview);
-        y += ih;
-        if (NavItem(sdl, "##bn", ImVec2(o.x + pad, y), iw, ih, g_ui.view == View::Bench, nullptr, GSpeed, "Benchmark",
-                    g_app.haveBefore && g_app.haveAfter ? "diff" : g_app.haveBefore ? "1/2" : "")) Navigate(View::Bench);
-        y += ih;
-        snprintf(right, sizeof(right), "%zu", g_app.sessions.size());
-        if (NavItem(sdl, "##ac", ImVec2(o.x + pad, y), iw, ih, g_ui.view == View::Activity, nullptr, GHistory, "Activity & undo", g_app.sessions.empty() ? "" : right)) Navigate(View::Activity);
-        y += ih;
-        if (NavItem(sdl, "##st", ImVec2(o.x + pad, y), iw, ih, g_ui.view == View::Settings, nullptr, GSettings, "Settings", "")) Navigate(View::Settings);
-        y += ih + S(12);
-        EndScroll(y - o.y);
-
-        // Status block
-        const float sy = b.y - statusH;
-        Hairline(dl, a.x, b.x - 1, sy, P.line);
-        float x = a.x + S(24);
-        float yy = sy + S(14);
-        Caps(dl, ImVec2(x, yy), P.faint, "THIS PC", 10.0f);
-        yy += S(17);
-        std::string os = g_app.demo ? "Windows 11 Pro 25H2 (demo)" : (Sys().product + (Sys().displayVersion.empty() ? "" : " " + Sys().displayVersion));
-        TextClip(dl, FBody, 12.5f, ImVec2(x, yy), b.x - a.x - S(48), P.dim, os.c_str());
-        yy += S(19);
-        if (g_app.job.kind == JobKind::Scan)
-        {
-            Spinner(dl, ImVec2(x + S(5), yy + S(8)), S(5), P.accent);
-            Text(dl, FBody, 12.0f, ImVec2(x + S(16), yy), P.mute, "Scanning\xE2\x80\xA6");
-        }
-        else
-        {
-            std::string st = g_app.scanned ? "Scanned " + g_app.scanStamp.substr(11, 5) : std::string("Not scanned");
-            if (!g_app.demo) st += Fmt("  \xC2\xB7  build %u", Sys().build);
-            else st += "  \xC2\xB7  build 26200";
-            TextClip(dl, FMono, 11.0f, ImVec2(x, yy + S(1)), b.x - x - S(44), P.mute, st.c_str());
-            if (IconButton("##rescan", ImVec2(b.x - S(26), yy + S(7)), 24, GRefresh, 0, 11.0f) && !g_app.Busy()) g_app.StartScan();
-            Tooltip("Scan again");
+            ImGui::PushID(tab.id);
+            const ImVec2 pos(x + S(2), y + S(7));
+            bool hovered = false;
+            if (Hit("##workspace", pos, ImVec2(step - S(4), S(38)), &hovered))
+                Navigate(tab.view, tab.view == View::Category ? g_ui.cat : Category::Privacy);
+            Mark(std::string("nav:") + tab.id);
+            const bool active = g_ui.view == tab.view;
+            const float weight = Anim(ImGui::GetItemID(), active ? 1.0f : hovered ? .45f : 0.0f, 22);
+            if (weight > .01f)
+                dl->AddRectFilled(pos, ImVec2(pos.x + step - S(4), pos.y + S(38)), A(P.accent, .11f * weight), S(9));
+            const float labelW = Measure(FSemi, labelSize, tab.label).x;
+            TextClip(dl, FSemi, labelSize, ImVec2(x + fmaxf(S(6), (step - labelW) * .5f), y + S(17)),
+                     step - S(12), Mix(P.dim, P.accent, weight), tab.label);
+            if (active)
+            {
+                const float lineW = fminf(step - S(14), labelW + S(9));
+                dl->AddRectFilled(ImVec2(x + (step - lineW) * .5f, bottom.y - S(3)),
+                                  ImVec2(x + (step + lineW) * .5f, bottom.y), P.accent, S(2));
+            }
+            x += step;
+            ImGui::PopID();
         }
     }
 
@@ -287,6 +210,7 @@ namespace views
         dl->AddRectFilled(a, b, P.panel);
         Hairline(dl, a.x, b.x, a.y, P.line2);
         const float cy = a.y + S(kBarH) * 0.5f;
+        dl->AddRectFilledMultiColor(a, ImVec2(b.x, a.y + S(3)), A(P.accent, .75f), A(P.accent, .10f), A(P.accent, .10f), A(P.accent, .75f));
         const float px = S(36);
 
         const JobStatus& j = g_app.job;
@@ -297,11 +221,11 @@ namespace views
             else snprintf(t, sizeof(t), "%s", j.kind == JobKind::Undo ? "Undoing" : "Working");
             Text(dl, FDispSemi, 15.0f, ImVec2(a.x + px, cy - S(18)), P.text, t);
             TextClip(dl, FBody, 12.5f, ImVec2(a.x + px, cy + S(2)), S(360), P.dim, j.current.c_str());
-            const float bx0 = a.x + px + S(380), bx1 = b.x - px - S(120);
+            const float bx0 = a.x + px, bx1 = b.x - px - S(120);
             if (bx1 > bx0)
             {
-                if (j.total > 0 && j.kind == JobKind::Apply) Bar(dl, ImVec2(bx0, cy - S(2)), ImVec2(bx1, cy + S(2)), (float)j.done / (float)j.total, P.accent, P.line2);
-                else Indeterminate(dl, ImVec2(bx0, cy - S(2)), ImVec2(bx1, cy + S(2)), P.accent, P.line2);
+                if (j.total > 0 && j.kind == JobKind::Apply) Bar(dl, ImVec2(bx0, cy + S(23)), ImVec2(bx1, cy + S(31)), Anim(Id("apply-progress"), (float)j.done / (float)j.total, 12.0f), P.accent, P.line2);
+                else Indeterminate(dl, ImVec2(bx0, cy + S(23)), ImVec2(bx1, cy + S(31)), P.accent, P.line2);
             }
             if (Button("##cancel", ImVec2(b.x - px - S(100), cy - S(17)), ImVec2(S(100), S(34)), j.cancelling ? "Stopping" : "Cancel", 0, !j.cancelling)) g_app.Cancel();
             return;
@@ -320,7 +244,6 @@ namespace views
         const bool needAdmin = g_app.PendingNeedsAdmin() && !Sys().elevated && !g_app.demo;
         if (needAdmin) sub += "  \xC2\xB7  needs administrator";
         if (g_app.PendingHasDestructive()) sub += "  \xC2\xB7  includes risky changes";
-        Text(dl, FBody, 12.5f, ImVec2(tx, cy + S(1)), needAdmin ? P.warn : P.dim, sub.c_str());
 
         const char* primary = needAdmin ? "Restart as admin to apply" : "Review & apply";
         const float pw = ButtonW(primary, needAdmin ? GShield : 0) + S(8);
@@ -331,6 +254,7 @@ namespace views
             else { g_ui.dialog = Dialog::Review; g_ui.ackDestructive = false; g_ui.applyOpt.restorePoint = g_set.restorePoint; g_ui.applyOpt.restartExplorer = g_set.autoExplorer; }
         }
         const float dw = ButtonW("Discard");
+        TextClip(dl, FBody, 12.5f, ImVec2(tx, cy + S(1)), pp.x - dw - tx - S(16), needAdmin ? P.warn : P.dim, sub.c_str());
         if (Button("##discard", ImVec2(pp.x - dw - S(8), cy - S(18)), ImVec2(dw, S(36)), "Discard", 3)) g_app.ClearPending();
     }
 
@@ -352,13 +276,27 @@ namespace views
         dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), P.bg);
 
         TitleBar(w, dl, W);
-        const float top = S(kTitleH);
-        Sidebar(dl, ImVec2(0, top), ImVec2(S(kSideW), H));
+        WorkspaceTabs(dl, W);
+        const float top = S(kTitleH + kTabsH);
+        if (g_app.Busy())
+        {
+            const ImVec2 a(0, top - S(4)), b(W, top);
+            const JobStatus& job = g_app.job;
+            const float progress = job.kind == JobKind::Look ? g_app.lookProgress :
+                job.kind == JobKind::Bench || job.kind == JobKind::Fps ? g_app.benchProgress :
+                job.total > 0 ? (float)job.done / job.total : 0.0f;
+            if (progress > 0.0f) Bar(dl, a, b, Anim(Id("header-progress"), progress, 16), P.accent, P.panel);
+            else
+            {
+                Anim(Id("header-progress"), 0, 32);
+                Indeterminate(dl, a, b, P.accent, P.panel);
+            }
+        }
 
         const bool showBar = g_app.PendingCount() > 0 || g_app.job.kind == JobKind::Apply || g_app.job.kind == JobKind::Undo || g_app.job.kind == JobKind::Explorer;
         const float barT = Anim(Id("##barT"), showBar ? 1.0f : 0.0f, 16.0f);
         const float barH = floorf(S(kBarH) * barT);
-        const ImVec2 ca(S(kSideW), top), cb(W, H - barH);
+        const ImVec2 ca(0, top), cb(W, H - barH);
 
         dl->PushClipRect(ca, ImVec2(W, H), true);
         switch (g_ui.view)
@@ -394,7 +332,7 @@ namespace views
             }
         }
         dl->PopClipRect();
-        if (barH > 0.5f) ActionBar(ImGui::GetWindowDrawList(), ImVec2(S(kSideW), H - barH), ImVec2(W, H - barH + S(kBarH)));
+        if (barH > 0.5f) ActionBar(ImGui::GetWindowDrawList(), ImVec2(0, H - barH), ImVec2(W, H - barH + S(kBarH)));
         ImGui::End();
 
         if (g_ui.dialog != Dialog::None) Dialogs(ImVec2(0, 0), ImVec2(W, H));

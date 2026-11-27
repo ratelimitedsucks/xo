@@ -40,11 +40,10 @@ namespace views
 
     static float AppearanceCard(ImDrawList* dl, float x, float y, float width)
     {
-        const ImVec2 a(x, y), b(x + width, y + S(204));
-        dl->AddRectFilled(a, b, P.card, S(8));
-        dl->AddRect(a, b, P.line, S(8));
+        const ImVec2 a(x, y), b(x + width, y + S(306));
+        dl->AddRectFilled(a, b, P.card, S(20));
+        dl->AddRect(a, b, P.line, S(20));
 
-        const float left = x + S(18);
         const auto& assets = g_app.appearanceAssets;
         static Texture thumbnail;
         static bool loaded = false;
@@ -53,24 +52,27 @@ namespace views
             loaded = true;
             thumbnail = gfx::LoadImage(assets.wallpaper.c_str());
         }
-        const bool hasThumbnail = thumbnail && width >= S(690);
-        const float controls = width - S(hasThumbnail ? 194 : 36);
-        if (hasThumbnail)
+        const bool showImage = thumbnail && width >= S(664);
+        const float imageW = showImage ? fminf(width * .33f, S(360)) : 0;
+        const float left = x + (showImage ? imageW + S(48) : S(23)), controls = b.x - left - S(24);
+        if (showImage)
         {
-            const float right = b.x - S(18), imageW = S(140), imageH = S(79);
-            const ImVec2 start(right - imageW, y + S(50)), end(right, y + S(50) + imageH);
-            const float ratio = (imageW / imageH) / (float(thumbnail.w) / float(thumbnail.h));
+            const ImVec2 start(x + S(17), y + S(17)), end(start.x + imageW, b.y - S(17));
+            const float ratio = ((end.x - start.x) / (end.y - start.y)) / (float(thumbnail.w) / float(thumbnail.h));
             const ImVec2 uv(fmaxf(0, (1 - ratio) * 0.5f), fmaxf(0, (1 - 1 / ratio) * 0.5f));
-            dl->AddImageRounded(thumbnail.Ref(), start, end, uv, ImVec2(1 - uv.x, 1 - uv.y), IM_COL32_WHITE, S(6));
-            dl->AddRect(start, end, P.line2, S(6));
-            TextC(dl, FBody, 11.5f, ImVec2(right - imageW * 0.5f, end.y + S(12)), P.dim, "X-Lite wallpaper");
+            dl->AddImageRounded(thumbnail.Ref(), start, end, uv, ImVec2(1 - uv.x, 1 - uv.y), IM_COL32_WHITE, S(14));
+            dl->AddRectFilled(ImVec2(start.x + S(12), end.y - S(40)), ImVec2(start.x + S(160), end.y - S(12)),
+                              IM_COL32(17, 27, 62, 226), S(7));
+            Text(dl, FSemi, 13, ImVec2(start.x + S(22), end.y - S(35)), IM_COL32_WHITE, "X-Lite wallpaper");
         }
 
-        Text(dl, FDispSemi, 19, ImVec2(left, y + S(14)), P.text, "Wallpaper and pointers");
+        Text(dl, FDispBold, 24, ImVec2(left, y + S(21)), P.text, "Wallpaper and pointers");
         static const char* wallpapers[] = { "Keep wallpaper", "X-Lite wallpaper" };
         static const char* pointers[] = { "Keep pointer", "Windows Default", "Dark Elegant", "Dark Crystal" };
-        const bool wallpaperChanged = Segmented("##wallpaper", ImVec2(left, y + S(47)), fminf(controls, S(320)), S(32), &g_ui.wallpaperChoice, wallpapers, 2);
-        const bool pointerChanged = Segmented("##pointers", ImVec2(left, y + S(84)), controls, S(32), &g_ui.pointerChoice, pointers, 4);
+        Text(dl, FSemi, 14, ImVec2(left, y + S(66)), P.dim, "Wallpaper");
+        const bool wallpaperChanged = Segmented("##wallpaper", ImVec2(left, y + S(91)), fminf(controls, S(378)), S(39), &g_ui.wallpaperChoice, wallpapers, 2);
+        Text(dl, FSemi, 14, ImVec2(left, y + S(143)), P.dim, "Pointer scheme");
+        const bool pointerChanged = Segmented("##pointers", ImVec2(left, y + S(168)), controls, S(39), &g_ui.pointerChoice, pointers, 4);
         if ((wallpaperChanged || pointerChanged) && !g_app.Busy()) g_app.appearanceResult = {};
 
         const bool running = g_app.job.kind == JobKind::Appearance;
@@ -83,7 +85,7 @@ namespace views
             (wallpaper || pointer != look::Pointer::Keep);
         const char* button = running ? "Applying appearance" : "Apply appearance";
         const float bw = ButtonW(button, GCheck) + S(8);
-        if (Button("##applyappearance", ImVec2(left, y + S(126)), ImVec2(bw, S(36)), button, 1, canApply, GCheck))
+        if (Button("##applyappearance", ImVec2(left, y + S(221)), ImVec2(bw, S(36)), button, 1, canApply, GCheck))
             g_app.StartAppearance({wallpaper, pointer});
 
         std::string status;
@@ -95,7 +97,7 @@ namespace views
         }
         else if (!g_app.demo && Sys().otherAccount) status = "Open XO as the signed-in desktop user.";
         else if (running)
-            Indeterminate(dl, ImVec2(left + bw + S(14), y + S(142)), ImVec2(b.x - S(18), y + S(146)), P.accent, P.line2);
+            Indeterminate(dl, ImVec2(left + bw + S(14), y + S(239)), ImVec2(b.x - S(18), y + S(248)), P.accent, P.line2);
         else if (!g_app.appearanceResult.perTool.empty())
         {
             for (const auto& item : g_app.appearanceResult.perTool)
@@ -107,7 +109,7 @@ namespace views
         }
         else status = "Applies to your desktop immediately.";
         if (!status.empty())
-            TextWrap(dl, FBody, 12, ImVec2(left, y + S(167)), width - S(36), color, status.c_str());
+            TextWrap(dl, FBody, 12, ImVec2(left, y + S(265)), width - S(36), color, status.c_str());
 
         return b.y + S(18);
     }
@@ -119,9 +121,20 @@ namespace views
         const float padX = S(36);
         const float x0 = o.x + padX, W = b.x - a.x - padX * 2 - S(6);
         float y = o.y + S(30);
-        y += PageTitle(dl, ImVec2(x0, y), "", "X-Lite look",
-                       "Choose your desktop appearance and the tools you want to use.", W) + S(14);
-        y = AppearanceCard(dl, x0, y, W);
+        y += PageTitle(dl, ImVec2(x0, y), "", "Appearance",
+                       "Pick the X-Lite wallpaper, pointer scheme and desktop tools you want.", W) + S(17);
+        static const char* sections[] = { "Wallpaper and pointers", "Desktop tools" };
+        Segmented("##look-section", ImVec2(x0, y), S(398), S(43), &g_ui.lookSection, sections, 2);
+        y += S(62);
+        if (g_ui.lookSection == 0)
+        {
+            y = AppearanceCard(dl, x0, y, W);
+            if (Button("##desktop-preview", ImVec2(x0, y + S(2)), ImVec2(ButtonW("Open desktop preview", GView), S(39)),
+                       "Open desktop preview", 0, true, GView))
+                Navigate(View::Preview);
+            EndScroll(y - o.y + S(76));
+            return;
+        }
 
         const bool elevated = g_app.demo || Sys().elevated;
         const bool running = g_app.job.kind == JobKind::Look;
@@ -129,13 +142,13 @@ namespace views
         // ---- component cards ------------------------------------------------------------------------
         const int n = (int)look::Comp::Count + 1;
         const int columns = W >= S(795) ? n : W >= S(390) ? 2 : 1;
-        const float gap = S(12), cw = (W - gap * (columns - 1)) / (float)columns, ch = S(188);
+        const float gap = S(15), cw = (W - gap * (columns - 1)) / (float)columns, ch = S(210);
         auto card = [&](int i, const char* kicker, const char* name, const char* role, const std::string& meta, const char* status, ImU32 statusCol, bool* pick, bool pickable) {
             const ImVec2 ca(x0 + (cw + gap) * (i % columns), y + (ch + gap) * (i / columns));
             const ImVec2 cb(ca.x + cw, ca.y + ch);
             const bool on = pick && *pick && pickable;
-            dl->AddRectFilled(ca, cb, P.card, S(6));
-            dl->AddRect(ca, cb, on ? A(P.accent, 0.7f) : P.line, S(6), on ? Sf(1.5f) : 1.0f);
+            dl->AddRectFilled(ca, cb, P.card, S(16));
+            dl->AddRect(ca, cb, on ? A(P.accent, 0.7f) : P.line, S(16), on ? Sf(1.5f) : 1.0f);
             const float px = ca.x + S(18), pw = cw - S(36);
             Caps(dl, ImVec2(px, ca.y + S(18)), P.faint, kicker, 10.0f);
             TextClip(dl, FDispSemi, 18.0f, ImVec2(px, ca.y + S(36)), pw, P.text, name);

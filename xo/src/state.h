@@ -89,6 +89,7 @@ namespace xo
         void RefreshLook();
         void StartLook(bool install);
         look::AppearanceAssets appearanceAssets;
+        look::Appearance currentAppearance;
         look::Result appearanceResult;
         void StartAppearance(const look::Appearance& selection);
         std::vector<JournalSession> sessions;
@@ -164,7 +165,7 @@ namespace xo
         bool        previewAfter = true;
         float       scrollTo = -1;              // pending scroll for the list
         int         scrollToRow = -1;           // bring this row into view on the next frame
-        int         wallpaperChoice = 0, pointerChoice = 0;
+        int         wallpaperChoice = 0, pointerChoice = 0, lookSection = 0;
         bool        focusSearch = false;        // Ctrl+F
     };
     extern UiState g_ui;

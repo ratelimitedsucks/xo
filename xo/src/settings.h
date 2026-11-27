@@ -1,4 +1,4 @@
-// XO — persisted UI preferences (%APPDATA%\XO\settings.ini).
+// XO — persisted UI preferences (%APPDATA%\XO\settings-redesign.ini).
 #pragma once
 #include <cstdint>
 

@@ -236,7 +236,8 @@ namespace
         d.Log("== UI test (demo sandbox: HKCU\\Software\\XO-Demo, nothing on the system changes) ==");
         ResetUi();
         d.Frame(4);
-        d.Check(d.Click("nav:cat0"), "click Privacy in the sidebar");
+        d.Check(d.Click("nav:tune"), "open the Tune workspace");
+        d.Check(d.Click("nav:cat0"), "choose Privacy");
         d.Check(g_ui.view == View::Category && g_ui.cat == Category::Privacy, "Privacy page opens");
 
         const int idx = FirstRow([](const Row& r) {
@@ -326,7 +327,8 @@ namespace
         d.Check(d.Click("preset:essentials"), "stage the Essentials preset");
         d.Check(g_app.PendingCount() > before, "preset stages changes");
         d.Click("btn:##discard");
-        d.Check(d.Click("nav:cat9"), "open Security");
+        d.Check(d.Click("nav:tune"), "return to Tune");
+        d.Check(d.Click("nav:cat9"), "choose Security");
         d.Check(d.Click("btn:##tf3"), "filter: risky only");
         bool onlyRisky = true;
         for (const Row& r : g_app.rows) (void)r;
@@ -380,6 +382,7 @@ namespace
         d.Check(d.WaitFor([] { return !g_app.Busy(); }, 5), "appearance apply finishes");
         d.Check(g_app.appearanceResult.ok && g_app.appearanceResult.perTool.size() == 2, "wallpaper and pointer selections apply independently");
         d.Shot("ui-10-look");
+        d.Check(d.Click("seg:##look-section:1"), "open the Desktop tools section");
         d.Check(d.Click("btn:##lookgo"), "Set up the X-Lite look");
         d.Check(g_ui.dialog == Dialog::LookConsent, "consent dialog lists what will be installed");
         d.Shot("ui-11-look-consent");
@@ -404,6 +407,16 @@ namespace
         d.Check(d.Click("btn:##apply"), "review selected app removal");
         d.Check(g_ui.dialog == Dialog::Review, "app removal opens the review");
         d.Click("btn:##cancel");
+        g_app.ClearPending();
+
+        // Preview follows the switches in both comparison modes and renders them before applying changes.
+        d.Check(d.Click("nav:pv"), "open Desktop Preview");
+        d.Check(d.Click("seg:##pmode:0") && !g_ui.previewAfter, "show the scanned desktop");
+        d.Shot("ui-preview-current");
+        g_app.StagePreset(kPresets[3]);
+        d.Frame(3);
+        d.Check(d.Click("seg:##pmode:1") && g_ui.previewAfter, "show proposed desktop changes");
+        d.Shot("ui-preview-proposed");
         g_app.ClearPending();
 
         // settings: theme switch

@@ -10,8 +10,6 @@
 #include "imgui_impl_win32.h"
 #include "imgui_impl_dx11.h"
 #include "imgui_freetype.h"
-#include <ft2build.h>
-#include FT_FREETYPE_H
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 LRESULT CALLBACK AppWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
@@ -33,39 +31,12 @@ AppWindow* AppWindow::Main() { return g_main; }
 
 // ---------------------------------------------------------------------------------------------
 // Fonts: everything comes from C:\Windows\Fonts (present on Windows 10 and 11, including X-Lite images).
-static int NamedInstance(const std::vector<uint8_t>& data, const char* style)
-{
-    if (data.empty()) return 0;
-    FT_Library lib = nullptr;
-    if (FT_Init_FreeType(&lib)) return 0;
-    int found = 0;
-    FT_Face face = nullptr;
-    if (!FT_New_Memory_Face(lib, data.data(), (FT_Long)data.size(), 0, &face))
-    {
-        const int n = (int)(face->style_flags >> 16);
-        FT_Done_Face(face);
-        for (int i = 1; i <= n && !found; i++)
-        {
-            FT_Face f = nullptr;
-            if (!FT_New_Memory_Face(lib, data.data(), (FT_Long)data.size(), (FT_Long)i << 16, &f))
-            {
-                if (f->style_name && _stricmp(f->style_name, style) == 0) found = i;
-                FT_Done_Face(f);
-            }
-        }
-    }
-    FT_Done_FreeType(lib);
-    return found;
-}
-
-static ImFont* AddFont(ImFontAtlas* atlas, std::vector<uint8_t>& data, const char* name, int instance = 0, float mult = 1.0f)
+static ImFont* AddFont(ImFontAtlas* atlas, std::vector<uint8_t>& data, const char* name)
 {
     if (data.empty()) return nullptr;
     ImFontConfig cfg;
     cfg.FontDataOwnedByAtlas = false;
     cfg.PixelSnapH = true;
-    cfg.RasterizerMultiply = mult;
-    cfg.FontNo = (unsigned int)instance << 16;
     cfg.FontLoaderFlags = ImGuiFreeTypeLoaderFlags_LightHinting;
     snprintf(cfg.Name, sizeof(cfg.Name), "%s", name);
     return atlas->AddFontFromMemoryTTF(data.data(), (int)data.size(), 16.0f, &cfg);
@@ -80,7 +51,7 @@ void AppWindow::LoadFonts()
     {
         xo::ReadFileBytes(dir + L"\\segoeui.ttf", g_font[0]);
         xo::ReadFileBytes(dir + L"\\seguisb.ttf", g_font[1]);
-        xo::ReadFileBytes(dir + L"\\bahnschrift.ttf", g_font[2]);
+        xo::ReadFileBytes(dir + L"\\segoeuib.ttf", g_font[2]);
         xo::ReadFileBytes(dir + L"\\consola.ttf", g_font[3]);
         if (!xo::ReadFileBytes(dir + L"\\SegoeIcons.ttf", g_font[4]))
             xo::ReadFileBytes(dir + L"\\segmdl2.ttf", g_font[4]);
@@ -89,15 +60,12 @@ void AppWindow::LoadFonts()
     fonts.body = AddFont(io.Fonts, g_font[0], "Segoe UI");
     if (!fonts.body) fonts.body = io.Fonts->AddFontDefault();
     fonts.semi = AddFont(io.Fonts, g_font[1], "Segoe UI Semibold");
-    const int semi = NamedInstance(g_font[2], "SemiBold");
-    const int bold = NamedInstance(g_font[2], "Bold");
-    const int reg = NamedInstance(g_font[2], "Regular");
-    fonts.display = AddFont(io.Fonts, g_font[2], "Bahnschrift", reg);
-    fonts.displaySemi = AddFont(io.Fonts, g_font[2], "Bahnschrift SemiBold", semi);
-    fonts.displayBold = AddFont(io.Fonts, g_font[2], "Bahnschrift Bold", bold);
+    if (!fonts.semi) fonts.semi = fonts.body;
+    fonts.display = fonts.body;
+    fonts.displaySemi = fonts.semi;
+    fonts.displayBold = AddFont(io.Fonts, g_font[2], "Segoe UI Bold");
     fonts.mono = AddFont(io.Fonts, g_font[3], "Consolas");
     fonts.icons = AddFont(io.Fonts, g_font[4], "Icons");
-    if (!fonts.semi) fonts.semi = fonts.body;
     if (!fonts.display) fonts.display = fonts.semi;
     if (!fonts.displaySemi) fonts.displaySemi = fonts.display;
     if (!fonts.displayBold) fonts.displayBold = fonts.displaySemi;

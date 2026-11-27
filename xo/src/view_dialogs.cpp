@@ -30,8 +30,8 @@ namespace views
         // soft shadow
         for (int i = 1; i <= 4; i++)
             dl->AddRectFilled(ImVec2(g_ca.x - S(i * 2), g_ca.y - S(i * 2) + S(6)), ImVec2(g_cb.x + S(i * 2), g_cb.y + S(i * 2) + S(6)), IM_COL32(0, 0, 0, 14), S(8 + i * 2));
-        dl->AddRectFilled(g_ca, g_cb, P.raised, S(8));
-        dl->AddRect(g_ca, g_cb, P.line2, S(8), 1.0f);
+        dl->AddRectFilled(g_ca, g_cb, P.raised, S(16));
+        dl->AddRect(g_ca, g_cb, P.line2, S(16), 1.0f);
         // swallow clicks on the scrim
         ImGui::SetCursorScreenPos(a);
         ImGui::SetNextItemAllowOverlap();
@@ -179,7 +179,8 @@ namespace views
         y += S(44);
         TextClip(dl, FBody, 13.0f, ImVec2(px, y), pw, P.dim, j.current.c_str());
         y += S(28);
-        if (j.total > 0 && j.kind == JobKind::Apply) TickMeter(dl, ImVec2(px, y), ImVec2(px + pw, y + S(14)), (float)j.done / (float)j.total, 48, P.accent, P.line2);
+        if (j.total > 0 && j.kind == JobKind::Apply)
+            Bar(dl, ImVec2(px, y), ImVec2(px + pw, y + S(14)), Anim(Id("modal-progress"), (float)j.done / (float)j.total, 12), P.accent, P.line2);
         else Indeterminate(dl, ImVec2(px, y + S(5)), ImVec2(px + pw, y + S(9)), P.accent, P.line2);
         y += S(34);
         // log tail

@@ -34,7 +34,7 @@ namespace views
         const float x0 = o.x + padX;
         const float W = std::min(b.x - a.x - padX * 2 - S(6), S(860));
         float y = o.y + S(30);
-        y += PageTitle(dl, ImVec2(x0, y), "SETTINGS", "Settings", "How XO looks and behaves. Saved to %APPDATA%\\XO\\settings.ini.", W) + S(26);
+        y += PageTitle(dl, ImVec2(x0, y), "", "Settings", "Choose how XO looks and behaves.", W) + S(26);
 
         // ---- appearance ---------------------------------------------------------------------------
         y += Section(dl, x0, y, "THEME");

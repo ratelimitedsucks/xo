@@ -8,7 +8,9 @@ Defender Off**, and additional privacy, AI and performance settings.
 C++20 + Dear ImGui 1.93 on Direct3D 11, FreeType text, no installer, no runtime: `dist\XO.exe` (one file)
 plus `dist\xo-cli.exe` for scripts.
 
-![Overview](shots/01-overview.png)
+![Home workspace](shots/01-overview.png)
+
+[Desktop preview](shots/10-preview-after.png) shows the proposed desktop alongside the changes it illustrates.
 
 ## What it does
 
@@ -25,9 +27,9 @@ plus `dist\xo-cli.exe` for scripts.
   [Oneclick](https://github.com/QuakedK/Oneclick).
 - **Presets**: Essentials (safe for everyone), Privacy, Performance, X-Lite look, X-Lite parity.
 - **Toolkit**: the two-way switches X-Lite ships as scripts (printing, firewall, updates, UAC, widgets, snap, ink).
-- **Desktop preview**. A schematic uses applied and staged tweaks to show changes to the taskbar, Start,
-  Explorer and context menu. Real screenshots appear in
-  a tweak's details when `previews\<tweak-id>.png` sits next to `XO.exe`.
+- **Desktop preview**. Compare the latest scan with proposed registry changes, pending app removals,
+  and the wallpaper and pointer selections in X-Lite look. The preview is an illustration of the
+  settings XO can read. Individual tweak details can display reference screenshots from `previews`.
 - **Benchmark: Test before / Test after.** A diagnostics snapshot covers idle CPU and spikes, driver time,
   context switches, disk and network traffic at idle, processes, services, threads, handles, enabled tasks,
   startup programs, RAM, commit, program start time, small-file writes, boot time, free space, hibernation file
@@ -39,20 +41,20 @@ plus `dist\xo-cli.exe` for scripts.
   without vsync, with 1 ms timer resolution and three frames in flight, like a game. It calibrates to about 6 ms
   per frame on the GPU it runs on, and "Test after" reuses the "Test before" load, so the two are comparable.
   It reports average FPS, 1% and 0.1% lows, frame-time variation and stutters per minute.
-- **X-Lite look, one click**: XO downloads Everything (search), Open-Shell (classic dark Start menu) and
+- **X-Lite look, one click**: In **Appearance → Desktop tools**, XO downloads Everything (search), Open-Shell (classic dark Start menu) and
   ExplorerBlurMica (frosted Explorer) from their authors and verifies each file against a pinned SHA-256.
   It installs them silently, configures them with X-Lite's own settings (taken from the image) and restarts
   Explorer once. The look preset also sets the legacy Command Prompt and console palette from the ISO.
   **Remove what XO installed** takes them away again. Full spec: `docs/LOOK-TOOLS.md`.
 - **Fast, language-independent detection**: registry, Service Control Manager, Task Scheduler COM and WinRT
   PackageManager. No command output is parsed. A full scan takes well under a second.
-- **Wallpaper and pointers**. In **X-Lite look**, select the X-Lite wallpaper, Windows Default,
+- **Wallpaper and pointers**. In **Appearance → Wallpaper and pointers**, select the X-Lite wallpaper, Windows Default,
   Dark Elegant or Dark Crystal and click **Apply appearance**. You can change either setting independently.
   XO checks the local media in the `appearance` folder beside the executable. The wallpaper file is
   `img0.jpg`, and the two dark pointer sets use the original `DarkElegant` and `DarkCrystal` directories.
   XO keeps the applied media in your local profile. Activity can restore a prior static wallpaper and
   the prior pointer values. Use Windows Personalization to restore a slideshow or per-monitor setup.
-- **Five themes** (black-and-white Carbon, Ember, Glacier, Crimson, Paper), eight accents, UI scale,
+- **Five themes** (warm-white Canvas, Ember, Glacier, Crimson, Paper), eight accents, UI scale,
   density and motion settings. XO follows the Windows reduced-motion setting.
 
 ## Running it

@@ -35,7 +35,7 @@ namespace ui
         st.WindowBorderSize = 0; st.WindowRounding = 0; st.WindowMinSize = ImVec2(1, 1);
         st.ChildBorderSize = 0; st.ChildRounding = 0;
         st.PopupBorderSize = 1; st.PopupRounding = S(6);
-        st.FramePadding = ImVec2(S(8), S(6)); st.FrameRounding = S(4); st.FrameBorderSize = 0;
+        st.FramePadding = ImVec2(S(8), S(6)); st.FrameRounding = S(8); st.FrameBorderSize = 0;
         st.ItemSpacing = ImVec2(0, 0); st.ItemInnerSpacing = ImVec2(S(6), 0);
         st.ScrollbarSize = S(10); st.ScrollbarRounding = S(2); st.ScrollbarPadding = S(2);
         st.CircleTessellationMaxError = 0.18f;
@@ -150,7 +150,7 @@ namespace ui
         }
     }
 
-    static float TextPixels(float size) { return size * scale * (size <= 16 ? 1.08f : 1.0f); }
+    static float TextPixels(float size) { return (size < 16 ? fmaxf(13.0f, size + 1.75f) : size + 1.0f) * scale; }
 
     static float Track(float t) { return t == 0.0f ? 0.0f : t * scale; }
 
@@ -287,23 +287,43 @@ namespace ui
         }
     }
 
+    static void ProgressFill(ImDrawList* dl, ImVec2 a, ImVec2 b, ImU32 color)
+    {
+        if (b.x <= a.x || b.y <= a.y) return;
+        const int first = dl->VtxBuffer.Size;
+        dl->AddRectFilled(a, b, color, (b.y - a.y) * .5f);
+        ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, first, dl->VtxBuffer.Size,
+            a, ImVec2(b.x, a.y), Mix(color, P.panel, .18f), Mix(color, P.text, .28f));
+    }
+
     void Bar(ImDrawList* dl, ImVec2 a, ImVec2 b, float frac, ImU32 col, ImU32 track)
     {
-        dl->AddRectFilled(a, b, track, S(1));
-        frac = Sat(frac);
-        if (frac > 0.001f) dl->AddRectFilled(a, ImVec2(a.x + (b.x - a.x) * frac, b.y), col, S(1));
+        if (b.x <= a.x || b.y <= a.y) return;
+        const float h = b.y - a.y;
+        dl->AddRectFilled(a, b, track, h * .5f);
+        const float end = a.x + (b.x - a.x) * Sat(frac);
+        ProgressFill(dl, a, ImVec2(end, b.y), col);
+        if (MotionEnabled() && frac > 0.02f && frac < .98f && end - a.x > S(28))
+        {
+            const float t = (float)fmod(ImGui::GetTime() * .75, 1.0);
+            const float x = a.x + (end - a.x) * t;
+            dl->PushClipRect(a, ImVec2(end, b.y), true);
+            dl->AddRectFilledMultiColor(ImVec2(x - S(28), a.y), ImVec2(x, b.y), A(P.text, 0), A(P.text, .24f), A(P.text, .24f), A(P.text, 0));
+            dl->AddRectFilledMultiColor(ImVec2(x, a.y), ImVec2(x + S(22), b.y), A(P.text, .24f), A(P.text, 0), A(P.text, 0), A(P.text, .24f));
+            dl->PopClipRect();
+            if (g_win) g_win->RequestFrames(1);
+        }
     }
 
     void Indeterminate(ImDrawList* dl, ImVec2 a, ImVec2 b, ImU32 col, ImU32 track)
     {
-        dl->AddRectFilled(a, b, track, S(1));
-        const float w = b.x - a.x, seg = w * 0.28f;
+        if (b.x <= a.x || b.y <= a.y) return;
+        dl->AddRectFilled(a, b, track, (b.y - a.y) * .5f);
         const bool animate = MotionEnabled();
-        const float t = animate ? (float)fmod(ImGui::GetTime() * 0.9, 1.0) : 0.5f;
-        float x0 = a.x + (w + seg) * t - seg, x1 = x0 + seg;
-        if (x0 < a.x) x0 = a.x;
-        if (x1 > b.x) x1 = b.x;
-        if (x1 > x0) dl->AddRectFilled(ImVec2(x0, a.y), ImVec2(x1, b.y), col, S(1));
+        const float w = b.x - a.x, segment = w * .36f;
+        const float t = animate ? (float)fmod(ImGui::GetTime() * .81, 1.0) : .5f;
+        const float x = a.x + (w + segment) * t - segment;
+        ProgressFill(dl, ImVec2(fmaxf(x, a.x), a.y), ImVec2(fminf(x + segment, b.x), b.y), col);
         if (animate && g_win) g_win->RequestFrames(2);
     }
 
@@ -356,7 +376,7 @@ namespace ui
         return pressed && enabled;
     }
 
-    ImVec2 SwitchSize() { return ImVec2(S(38), S(20)); }
+    ImVec2 SwitchSize() { return ImVec2(S(40), S(22)); }
 
     bool Switch(const char* id, ImVec2 pos, bool on, bool enabled, bool pending)
     {
@@ -367,23 +387,16 @@ namespace ui
         const float t = Anim(aid, on ? 1.0f : 0.0f, 22.0f);
         const float h = Anim(aid + 1, hov && enabled ? 1.0f : 0.0f, 18.0f);
         ImDrawList* dl = ImGui::GetWindowDrawList();
-        const float r = S(4);
+        const float r = sz.y * .5f;
         const ImVec2 b(pos.x + sz.x, pos.y + sz.y);
-        const float alpha = enabled ? 1.0f : 0.45f;
-        ImU32 offTrack = Mix(P.line2, P.faint, h * 0.6f);
-        ImU32 onTrack = Mix(P.accent, P.text, 0.08f * h);
+        const float alpha = enabled ? 1.0f : .45f;
+        const ImU32 offTrack = Mix(P.line2, P.mute, h * .35f);
+        const ImU32 onTrack = Mix(P.accent, P.text, .18f * h);
         dl->AddRectFilled(pos, b, A(Mix(offTrack, onTrack, t), alpha), r);
-        if (pending) dl->AddRect(ImVec2(pos.x - S(3), pos.y - S(3)), ImVec2(b.x + S(3), b.y + S(3)), A(P.accent, 0.85f), r + S(2), Sf(1.2f));
-        // square knob with the brand mark inside: x when off, o when on
-        const float k = sz.y - S(6);
-        const float kx = pos.x + S(3) + (sz.x - S(6) - k) * t;
-        const ImVec2 ka(kx, pos.y + S(3)), kb(kx + k, pos.y + S(3) + k);
-        ImU32 knob = Mix(P.light ? IM_COL32(255, 255, 255, 255) : P.dim, P.onAccent, t);
-        dl->AddRectFilled(ka, kb, A(knob, alpha), S(2.5f));
-        const ImVec2 kc((ka.x + kb.x) * 0.5f, (ka.y + kb.y) * 0.5f);
-        const ImU32 mark = A(Mix(P.light ? P.mute : P.line2, P.accent, t), alpha);
-        if (t < 0.5f) CrossMark(dl, kc, k * 0.36f, A(mark, 1.0f - t * 2.0f), 1.5f);
-        else dl->AddCircle(kc, k * 0.22f, A(mark, (t - 0.5f) * 2.0f), 16, Sf(1.5f));
+        const ImVec2 knob(pos.x + r + (sz.x - sz.y) * t, pos.y + r);
+        dl->AddCircleFilled(knob, r - S(3), A(Mix(P.text, P.onAccent, t), alpha), 24);
+        if (pending)
+            dl->AddRect(ImVec2(pos.x - S(2), pos.y - S(2)), ImVec2(b.x + S(2), b.y + S(2)), A(P.accent, .86f), r + S(2), 1.5f);
         return pressed;
     }
 
@@ -404,7 +417,7 @@ namespace ui
         size.y -= S(2) * push;
         ImDrawList* dl = ImGui::GetWindowDrawList();
         const ImVec2 b(pos.x + size.x, pos.y + size.y);
-        const float r = S(4);
+        const float r = S(9);
         ImU32 fg;
         if (!enabled)
         {
@@ -506,7 +519,7 @@ namespace ui
         dl->AddRect(pos, ImVec2(pos.x + w, pos.y + h), P.line, S(4), 1.0f);
         const float ax = Anim(ImGui::GetID("##sel"), (float)*v, 24.0f);
         const ImVec2 pa(pos.x + pad + ax * segW, pos.y + pad), pb(pa.x + segW, pos.y + h - pad);
-        dl->AddRectFilled(pa, pb, P.light ? IM_COL32(255, 255, 255, 255) : P.line2, S(3));
+        dl->AddRectFilled(pa, pb, Mix(P.card, P.accent, .20f), S(8));
         bool changed = false;
         for (int i = 0; i < n; i++)
         {
@@ -535,7 +548,7 @@ namespace ui
         dl->AddRect(pos, b, Mix(P.line, A(P.accent, 0.8f), f), S(4), 1.0f);
         Icon(dl, 12.0f, ImVec2(pos.x + S(16), pos.y + h * 0.5f), Mix(P.mute, P.text, f), GSearch);
         ImGui::SetCursorScreenPos(ImVec2(pos.x + S(30), pos.y + (h - S(13) * 1.33f) * 0.5f - S(2)));
-        ImGui::PushFont(Font(FBody), 13.0f * scale);
+        ImGui::PushFont(Font(FBody), 15.0f * scale);
         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0, S(2)));
         ImGui::SetNextItemWidth(w - S(30) - S(28));
         if (focus) ImGui::SetKeyboardFocusHere();

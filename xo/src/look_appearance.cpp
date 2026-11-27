@@ -191,6 +191,27 @@ namespace xo::look
         return available;
     }
 
+    Appearance ReadAppearance(Engine& engine)
+    {
+        Appearance selected;
+        using dsl::regSz;
+        const Probe pointer = engine.ProbeAction(regSz(Hive::HKCU, kCursorKey, "", ""));
+        if (pointer.current == "\"Windows Default\"") selected.pointer = Pointer::WindowsDefault;
+        else if (pointer.current == "\"Dark Elegant\"") selected.pointer = Pointer::DarkElegant;
+        else if (pointer.current == "\"Dark Crystal\"") selected.pointer = Pointer::DarkCrystal;
+
+        const Probe wallpaper = engine.ProbeAction(regSz(Hive::HKCU, R"(Control Panel\Desktop)", "Wallpaper", "XO demo wallpaper"));
+        if (engine.Options().sandbox) selected.wallpaper = wallpaper.r == ProbeResult::Match;
+        else if (wallpaper.current.size() > 2 && wallpaper.current.front() == '"' && wallpaper.current.back() == '"')
+        {
+            const auto source = W(wallpaper.current.substr(1, wallpaper.current.size() - 2));
+            const auto store = AssetStore();
+            selected.wallpaper = (!store.empty() && _wcsicmp(source.c_str(), (store + kWallpaper.path).c_str()) == 0) ||
+                _wcsicmp(source.c_str(), (AssetSource() + kWallpaper.path).c_str()) == 0;
+        }
+        return selected;
+    }
+
     Result ApplyAppearance(const Appearance& selection, Engine& engine, const std::wstring& journalDir)
     {
         Result result;

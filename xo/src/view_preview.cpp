@@ -1,8 +1,7 @@
-// Desktop preview: a Windows desktop mock driven by the registry values that applied (Now) or
-// applied + staged (After) tweaks write. Derived from the values themselves, not tweak ids, so any
-// tweak that sets e.g. TaskbarAl=0 moves the taskbar left.
+// Desktop preview from the latest scan, with staged actions overlaid for the proposed result.
 #include "views.h"
 #include "ui.h"
+#include "gfx.h"
 #include "sysinfo.h"
 #include "util.h"
 #include <map>
@@ -26,48 +25,87 @@ namespace views
         bool classicMenu = false;
         bool edge = true, store = true;
         std::set<std::string> removedApps;
-        bool thisPcIcon = false;
+        bool thisPcIcon = false, xliteWallpaper = false;
+        look::Pointer pointer = look::Pointer::Keep;
         std::vector<std::string> extras;    // added desktop context-menu entries
     };
 
     static Desk Compute(bool after)
     {
-        // effective value per lower(key)|name from every tweak that is (or will be) on
-        std::map<std::string, std::string> v;
+        // Read each actual probe, including values belonging to partially applied tweaks.
+        using Values = std::map<std::string, std::string>;
+        Values values;
         Desk d;
         d.win11 = g_app.demo || Sys().win11;
-        for (const Row& r : g_app.rows)
+        auto key = [](const Action& a) {
+            return Lower(std::string(a.hive == Hive::HKLM ? "lm|" : "cu|") + a.key + "|" + a.name);
+        };
+        auto addApp = [&](const Action& a) {
+            const std::string name = Lower(a.key);
+            if (name == "microsoft.windowsstore") d.store = false;
+            else d.removedApps.insert(name);
+        };
+        for (const Row& row : g_app.rows)
         {
-            if (r.state == State::NotApplicable) continue;
-            const bool on = after ? g_app.SwitchOn(r) : (r.state == State::Applied || r.state == State::NotPresent);
-            if (!on) continue;
-            const Tweak& t = *r.t;
-            for (const Action& a : t.apply)
+            if (row.state == State::NotApplicable) continue;
+            const Tweak& tweak = *row.t;
+            const auto& actions = tweak.detect.empty() ? tweak.apply : tweak.detect;
+            for (size_t i = 0; i < actions.size() && i < row.probes.size(); ++i)
             {
-                if (a.op == Op::RegSet)
+                const Action& a = actions[i];
+                const Probe& probe = row.probes[i];
+                if (probe.error || probe.r == ProbeResult::Unobservable) continue;
+                if ((a.op == Op::RegSet || a.op == Op::RegDel) && probe.current != "not set")
                 {
-                    std::string k = Lower(a.key) + "|" + Lower(a.name);
-                    v[k] = a.type == RegType::Dword ? std::to_string((uint32_t)a.num) : a.str;
-                    if (t.cat == Category::ContextMenu && Lower(a.key).find("desktopbackground\\shell") != std::string::npos && a.name.empty())
-                    {
-                        bool dup = false;
-                        for (auto& e : d.extras) dup |= e == a.str;
-                        if (!dup && !a.str.empty() && a.str.size() < 40 && Lower(a.key).find("\\command") == std::string::npos) d.extras.push_back(a.str);
-                    }
+                    const std::string& value = probe.current;
+                    values[key(a)] = value.size() >= 2 && value.front() == '"' && value.back() == '"'
+                        ? value.substr(1, value.size() - 2) : value;
                 }
-                if (a.op == Op::AppxRemove)
-                {
-                    std::string n = Lower(a.key);
-                    if (n == "microsoft.windowsstore") d.store = false;
-                    else d.removedApps.insert(n);
-                }
-                if ((a.op == Op::Cmd || a.op == Op::PowerShell) && Lower(t.id).find("edge") != std::string::npos && Lower(t.id).find("remove") != std::string::npos) d.edge = false;
+                if (a.op == Op::AppxRemove && probe.r == ProbeResult::Absent) addApp(a);
+                if (tweak.id == "edge-remove" && a.op == Op::ProbeFileAbsent && probe.r == ProbeResult::Match) d.edge = false;
             }
-            if (Lower(t.id).find("edge") != std::string::npos && (Lower(t.id).find("remove") != std::string::npos || Lower(t.id).find("uninstall") != std::string::npos)) d.edge = false;
         }
-        auto get = [&](const char* key, const char* name, const char* def) {
-            auto it = v.find(Lower(std::string(key)) + "|" + Lower(std::string(name)));
-            return it == v.end() ? std::string(def) : it->second;
+        // Apply in the same order as XO's worker. Reverting can also explicitly write a value.
+        if (after)
+        for (const Row& row : g_app.rows)
+        {
+            if (!row.pending || row.state == State::NotApplicable) continue;
+            const Tweak& tweak = *row.t;
+            if (row.pending > 0 && tweak.id == "edge-remove") d.edge = false;
+            const auto actions = row.pending > 0 ? tweak.apply : Engine::RevertActions(tweak);
+            for (const Action& a : actions)
+            {
+                const std::string k = key(a);
+                if (a.op == Op::RegSet)
+                    values[k] = a.type == RegType::Dword ? std::to_string(a.num) : a.str;
+                else if (a.op == Op::RegDel)
+                    values.erase(k);
+                else if (a.op == Op::RegDelKey)
+                {
+                    const std::string stem = k.substr(0, k.size() - 1);
+                    std::erase_if(values, [&](const auto& entry) {
+                        return entry.first.starts_with(stem + "|") || entry.first.starts_with(stem + "\\");
+                    });
+                }
+                else if (a.op == Op::AppxRemove) addApp(a);
+            }
+        }
+        d.xliteWallpaper = g_app.currentAppearance.wallpaper;
+        d.pointer = g_app.currentAppearance.pointer;
+        if (after)
+        {
+            if (g_ui.wallpaperChoice && !g_app.appearanceAssets.wallpaper.empty()) d.xliteWallpaper = true;
+            if (g_ui.pointerChoice) d.pointer = static_cast<look::Pointer>(g_ui.pointerChoice);
+        }
+        for (const auto& [k, label] : values)
+        {
+            if (!k.ends_with('|') || k.find("desktopbackground\\shell\\") == std::string::npos ||
+                k.find("\\command|") != std::string::npos || label.empty() || label.starts_with('@') || label.size() >= 40) continue;
+            if (std::find(d.extras.begin(), d.extras.end(), label) == d.extras.end()) d.extras.push_back(label);
+        }
+        auto get = [&](const char* key, const char* name, const char* def, const char* hive = "cu|") {
+            auto it = values.find(Lower(std::string(hive) + key + "|" + name));
+            return it == values.end() ? std::string(def) : it->second;
         };
         const char* ADV = "software\\microsoft\\windows\\currentversion\\explorer\\advanced";
         const char* PERS = "software\\microsoft\\windows\\currentversion\\themes\\personalize";
@@ -75,7 +113,7 @@ namespace views
         d.search = atoi(get("software\\microsoft\\windows\\currentversion\\search", "SearchboxTaskbarMode", "2").c_str());
         d.taskView = get(ADV, "ShowTaskViewButton", "1") != "0";
         d.widgets = d.win11
-            ? get(ADV, "TaskbarDa", "1") != "0" && get("software\\policies\\microsoft\\dsh", "AllowNewsAndInterests", "1") != "0"
+            ? get(ADV, "TaskbarDa", "1") != "0" && get("software\\policies\\microsoft\\dsh", "AllowNewsAndInterests", "1", "lm|") != "0"
             : get("software\\microsoft\\windows\\currentversion\\feeds", "ShellFeedsTaskbarViewMode", "0") != "2";
         if (d.win11 && d.removedApps.count("microsoftwindows.client.webexperience")) d.widgets = false;
         d.cortana = !d.win11 && get(ADV, "ShowCortanaButton", "1") != "0";
@@ -84,7 +122,7 @@ namespace views
         d.recommended = d.win11 && get("software\\microsoft\\windows\\currentversion\\explorer", "ShowRecommendations", "1") != "0" &&
                         get(ADV, "Start_IrisRecommendations", "1") != "0" && get(ADV, "Start_TrackDocs", "1") != "0" &&
                         get("software\\policies\\microsoft\\windows\\explorer", "HideRecommendedSection", "0") != "1" &&
-                        get("software\\microsoft\\policymanager\\current\\device\\start", "HideRecommendedSection", "0") != "1";
+                        get("software\\microsoft\\policymanager\\current\\device\\start", "HideRecommendedSection", "0", "lm|") != "1";
         d.webSearch = get("software\\microsoft\\windows\\currentversion\\search", "BingSearchEnabled", "1") != "0" &&
                       get("software\\policies\\microsoft\\windows\\explorer", "DisableSearchBoxSuggestions", "0") != "1";
         d.extensions = get(ADV, "HideFileExt", "1") == "0";
@@ -93,7 +131,7 @@ namespace views
         d.compact = get(ADV, "UseCompactMode", "0") == "1";
         d.dark = get(PERS, "AppsUseLightTheme", "1") == "0" || get(PERS, "SystemUsesLightTheme", "1") == "0";
         d.transparency = get(PERS, "EnableTransparency", "1") != "0";
-        d.classicMenu = !d.win11 || v.count("software\\classes\\clsid\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\inprocserver32|") != 0;
+        d.classicMenu = !d.win11 || values.count("cu|software\\classes\\clsid\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\inprocserver32|") != 0;
         d.thisPcIcon = get("software\\microsoft\\windows\\currentversion\\explorer\\hidedesktopicons\\newstartpanel", "{20D04FE0-3AEA-1069-A2D8-08002B30309D}", "1") == "0";
         if (d.search < 0 || d.search > 3) d.search = 2;
         return d;
@@ -122,13 +160,27 @@ namespace views
         const ImU32 blue = IM_COL32(0, 120, 212, 255);
         const char* home = d.win11 ? "Home" : "Quick access";
 
-        // wallpaper (Windows 11 "bloom"-ish)
+        // Render the same supplied image when the X-Lite wallpaper is active or selected.
         m.dl->AddRectFilledMultiColor(m.P2(0, 0), m.P2(1440, 800), d.dark ? IM_COL32(10, 18, 40, 255) : IM_COL32(170, 200, 240, 255),
                                       d.dark ? IM_COL32(16, 22, 52, 255) : IM_COL32(200, 220, 248, 255),
                                       d.dark ? IM_COL32(6, 10, 24, 255) : IM_COL32(150, 180, 230, 255),
                                       d.dark ? IM_COL32(8, 12, 30, 255) : IM_COL32(120, 160, 220, 255));
         for (int i = 0; i < 4; i++)
             m.dl->AddCircleFilled(m.P2(1060 - i * 30.0f, 420 + i * 10.0f), (260 - i * 50.0f) * m.k, d.dark ? IM_COL32(40, 80, 200, 22) : IM_COL32(255, 255, 255, 40), 64);
+
+        static Texture wallpaper;
+        static bool loaded = false;
+        if (d.xliteWallpaper && !loaded && !g_app.appearanceAssets.wallpaper.empty())
+        {
+            loaded = true;
+            wallpaper = gfx::LoadImage(g_app.appearanceAssets.wallpaper.c_str());
+        }
+        if (d.xliteWallpaper && wallpaper)
+        {
+            const float fill = (1440.0f / 800.0f) / (float(wallpaper.w) / float(wallpaper.h));
+            const ImVec2 uv(fmaxf(0, (1 - fill) * .5f), fmaxf(0, (1 - 1 / fill) * .5f));
+            m.dl->AddImage(wallpaper.Ref(), m.P2(0, 0), m.P2(1440, 800), uv, ImVec2(1 - uv.x, 1 - uv.y));
+        }
 
         // desktop icons
         auto deskIcon = [&](float y, const char* label, ImU32 c) {
@@ -336,6 +388,19 @@ namespace views
             m.Txt(1440 - 180, y + 15, 12, ink2, "^");
             m.Rect(1440 - 156, y + 18, 12, 12, ink2, 2);
         }
+        if (d.pointer != look::Pointer::Keep)
+        {
+            const bool crystal = d.pointer == look::Pointer::DarkCrystal;
+            const bool dark = crystal || d.pointer == look::Pointer::DarkElegant;
+            const float px = 1108, py = 490;
+            const ImVec2 arrow[] = {
+                m.P2(px, py), m.P2(px + 28, py + 23), m.P2(px + 15, py + 25),
+                m.P2(px + 6, py + 35), m.P2(px, py),
+            };
+            m.dl->AddConcavePolyFilled(arrow, 4, dark ? IM_COL32(21, 24, 34, 255) : IM_COL32_WHITE);
+            m.dl->AddPolyline(arrow, 5, crystal ? IM_COL32(117, 182, 255, 255) :
+                dark ? IM_COL32(230, 235, 246, 255) : IM_COL32(8, 11, 15, 255), 2.f * m.k);
+        }
     }
 
     void Preview(ImVec2 a, ImVec2 b)
@@ -344,27 +409,30 @@ namespace views
         ImDrawList* dl = ImGui::GetWindowDrawList();
         const float padX = S(36);
         const float x0 = o.x + padX, W = b.x - a.x - padX * 2 - S(6);
-        float y = o.y + S(30);
-        y += PageTitle(dl, ImVec2(x0, y), "DESKTOP PREVIEW", "What it will look like",
-                       "Preview the desktop settings in XO. Now shows applied tweaks. After changes also shows staged tweaks.",
-                       std::min(W - S(260), S(720))) + S(8);
-        static const char* modes[] = { "Now", "After changes" };
+        float y = o.y + S(32);
+        y += PageTitle(dl, ImVec2(x0, y), "", "Desktop preview",
+                       "Compare the latest scan with your staged tweaks and Look selections.", W) + S(20);
+        static const char* modes[] = { "Current desktop", "Proposed changes" };
         int mode = g_ui.previewAfter ? 1 : 0;
-        if (Segmented("##pmode", ImVec2(x0 + W - S(240), o.y + S(56)), S(240), S(32), &mode, modes, 2)) g_ui.previewAfter = mode == 1;
+        if (Segmented("##pmode", ImVec2(x0, y), fminf(W, S(380)), S(42), &mode, modes, 2)) g_ui.previewAfter = mode == 1;
+        y += S(58);
 
         const Desk now = Compute(false), after = Compute(true);
         const Desk& d = g_ui.previewAfter ? after : now;
-        const float k = W / 1440.0f;
-        Mock m{ dl, ImVec2(x0, y), k };
-        dl->PushClipRect(ImVec2(x0, y), ImVec2(x0 + W, y + 800 * k), true);
-        DrawDesk(m, d);
-        dl->PopClipRect();
-        dl->AddRect(ImVec2(x0, y), ImVec2(x0 + W, y + 800 * k), P.line2, S(6), 1.0f);
-        y += 800 * k + S(26);
-
         // differences
         std::vector<std::string> diff;
         auto chk = [&](bool x, bool yv, const char* on, const char* off) { if (x != yv) diff.push_back(yv ? on : off); };
+        chk(now.xliteWallpaper, after.xliteWallpaper, "X-Lite wallpaper selected", "Current wallpaper");
+        if (now.pointer != after.pointer)
+        {
+            switch (after.pointer)
+            {
+            case look::Pointer::WindowsDefault: diff.emplace_back("Windows Default pointer"); break;
+            case look::Pointer::DarkElegant: diff.emplace_back("Dark Elegant pointer"); break;
+            case look::Pointer::DarkCrystal: diff.emplace_back("Dark Crystal pointer"); break;
+            default: break;
+            }
+        }
         chk(now.taskbarLeft, after.taskbarLeft, "Taskbar aligned left", "Taskbar centred");
         chk(now.dark, after.dark, "Dark mode", "Light mode");
         chk(now.transparency, after.transparency, "Transparency on", "Transparency off");
@@ -386,21 +454,55 @@ namespace views
         if (now.removedApps != after.removedApps) diff.push_back("Inbox app selection changed");
         if (after.extras.size() != now.extras.size()) diff.push_back(Fmt("%d desktop menu entries added", (int)after.extras.size() - (int)now.extras.size()));
 
-        Caps(dl, ImVec2(x0, y), P.mute, diff.empty() ? "NO VISIBLE DIFFERENCE STAGED" : "STAGED VISIBLE CHANGES", 11.0f);
-        y += S(26);
-        float cx = x0;
-        for (const std::string& s : diff)
+        const bool sideBySide = W >= S(845);
+        const float gap = S(16);
+        const float panelW = sideBySide ? S(254) : W;
+        const float canvasW = sideBySide ? W - panelW - gap : W;
+        const float heading = S(47);
+        // Keep the taskbar inside the first viewport when the tray for staged changes is open.
+        const float availableH = fmaxf(S(172), b.y - (a.y + (y - o.y) + heading) - S(18));
+        const float screenW = fminf(canvasW, availableH * 1.8f);
+        const float offset = (canvasW - screenW) * .5f;
+        const float k = screenW / 1440.0f;
+        const ImVec2 imageTop(x0 + offset, y + heading), imageBottom(imageTop.x + screenW, y + heading + 800 * k);
+        const ImVec2 frameEnd(x0 + canvasW, imageBottom.y);
+        dl->AddRectFilled(ImVec2(x0, y), frameEnd, P.card, S(14));
+        Text(dl, FSemi, 15, ImVec2(x0 + S(16), y + S(14)), P.text, modes[mode]);
+        TextR(dl, FBody, 13, ImVec2(frameEnd.x - S(16), y + S(15)), P.dim, d.win11 ? "Windows 11" : "Windows 10");
+        dl->PushClipRect(imageTop, imageBottom, true);
+        DrawDesk({ dl, imageTop, k }, d);
+        dl->PopClipRect();
+        dl->AddRect(ImVec2(x0, y), frameEnd, P.line2, S(12));
+
+        const float panelX = sideBySide ? frameEnd.x + gap : x0;
+        const float panelY = sideBySide ? y : imageBottom.y + gap;
+        const float px = panelX + S(17), textW = panelW - S(50);
+        float panelH = S(61);
+        if (diff.empty())
+            panelH += WrapHeight(FBody, 14, panelW - S(34), "Stage a Look tweak or select a wallpaper to see changes.") + S(12);
+        else
+            for (const auto& item : diff) panelH += WrapHeight(FBody, 13.5f, textW, item.c_str()) + S(11);
+        panelH += S(10);
+
+        dl->AddRectFilled(ImVec2(panelX, panelY), ImVec2(panelX + panelW, panelY + panelH), P.card, S(14));
+        dl->AddRect(ImVec2(panelX, panelY), ImVec2(panelX + panelW, panelY + panelH), P.line, S(14));
+        Text(dl, FSemi, 17, ImVec2(px, panelY + S(16)), P.text, "What changes");
+        Hairline(dl, px, panelX + panelW - S(17), panelY + S(48), P.line);
+        float itemY = panelY + S(59);
+        if (diff.empty())
+            TextWrap(dl, FBody, 14, ImVec2(px, itemY), panelW - S(34), P.dim, "Stage a Look tweak or select a wallpaper to see changes.");
+        else
         {
-            const float w = Measure(FBody, 12.5f, s.c_str()).x + S(22);
-            if (cx + w > x0 + W) { cx = x0; y += S(34); }
-            dl->AddRectFilled(ImVec2(cx, y), ImVec2(cx + w, y + S(28)), P.accentSoft, S(4));
-            Text(dl, FBody, 12.5f, ImVec2(cx + S(11), y + S(5)), P.text, s.c_str());
-            cx += w + S(8);
+            for (const auto& item : diff)
+            {
+                Dot(dl, ImVec2(px + S(3), itemY + S(9)), S(3), P.accent);
+                itemY += TextWrap(dl, FBody, 13.5f, ImVec2(px + S(16), itemY), textW, P.dim, item.c_str()) + S(11);
+            }
         }
-        y += S(60);
-        TextWrap(dl, FBody, 12.0f, ImVec2(x0, y - S(14)), W, P.faint,
-                 "A schematic, not a screenshot. Real captures from a Windows 11 25H2 PC appear in each tweak's details when a previews\\<tweak-id>.png file sits next to XO.exe.");
-        y += S(40);
+        y = fmaxf(imageBottom.y, panelY + panelH) + S(20);
+        y += TextWrap(dl, FBody, 13, ImVec2(x0, y), W, P.dim,
+                      g_app.scanned ? "This illustration updates from scanned settings, staged changes and Look selections."
+                                    : "Scanning your desktop settings.") + S(26);
         EndScroll(y - o.y);
     }
 }

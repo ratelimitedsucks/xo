@@ -122,9 +122,9 @@ namespace views
 
     static float RowHeight(const Row& r, float w, bool expanded, RowLayout* lay)
     {
-        const float collapsed = S(g_set.compact ? 54 : 64);
+        const float collapsed = S(g_set.compact ? 108 : 124);
         if (!expanded) { if (lay) lay->collapsed = collapsed; return collapsed; }
-        const float tw = w - S(72) - S(24);
+        const float tw = w - S(40);
         RowLayout L{};
         L.collapsed = collapsed;
         L.details = WrapHeight(FBody, 13.0f, tw, r.t->details.c_str()) + S(14);
@@ -142,7 +142,7 @@ namespace views
         return L.collapsed + L.details + L.warning + L.changes + L.undo + L.meta + L.preview + S(10);
     }
 
-    static void DrawRow(ImDrawList* dl, int idx, ImVec2 a, float w, float h, bool expanded, const RowLayout& L, bool last, int corners)
+    static void DrawRow(ImDrawList* dl, int idx, ImVec2 a, float w, float h, bool expanded, const RowLayout& L)
     {
         Row& r = g_app.rows[idx];
         const Tweak& t = *r.t;
@@ -156,53 +156,28 @@ namespace views
         Mark("row:" + t.id);
         const float hv = Anim(ImGui::GetItemID(), hov ? 1.0f : 0.0f, 24.0f);
         const float ex = Anim(ImGui::GetItemID() + 3, expanded ? 1.0f : 0.0f, 22.0f);
-        const float R = S(6);
-        const ImDrawFlags rc = corners ? corners : ImDrawFlags_RoundNone;
-        if (hv > 0.01f || ex > 0.01f) dl->AddRectFilled(a, b, A(P.text, 0.025f * hv + 0.02f * ex), corners ? R : 0, rc);
-        if (r.pending) dl->AddRectFilled(ImVec2(a.x, a.y), ImVec2(a.x + S(3), b.y), P.accent, corners ? R : 0,
-                                         ((corners & ImDrawFlags_RoundTop) ? ImDrawFlags_RoundTopLeft : 0) |
-                                         ((corners & ImDrawFlags_RoundBottom) ? ImDrawFlags_RoundBottomLeft : 0) |
-                                         (corners ? 0 : ImDrawFlags_RoundNone));
-        if (!last) Hairline(dl, a.x + S(16), b.x - S(16), b.y - 1, P.line);
+        const float rounding = S(16);
+        dl->AddRectFilled(a, b, Mix(P.card, P.cardHi, fmaxf(hv * .74f, ex * .30f)), rounding);
+        dl->AddRect(a, b, r.pending ? P.accent : Mix(P.line, P.line2, hv), rounding, r.pending ? 1.5f : 1.0f);
+        const float tx = a.x + S(20), right = b.x - S(20);
 
-        // switch
         const ImVec2 ss = SwitchSize();
-        const float cy = a.y + L.collapsed * 0.5f;
         const bool can = g_app.CanToggle(r) && !g_app.Busy();
-        const bool flipped = Switch("##sw", ImVec2(a.x + S(18), floorf(cy - ss.y * 0.5f)), g_app.SwitchOn(r), can, r.pending != 0);
+        if (Switch("##sw", ImVec2(right - ss.x, a.y + S(17)), g_app.SwitchOn(r), can, r.pending != 0))
+            g_app.Toggle(idx);
         Mark("sw:" + t.id);
-        if (flipped) g_app.Toggle(idx);
-        if (!g_app.CanToggle(r) && g_app.scanned)
-        {
-            if (r.state == State::NotApplicable) Tooltip(t.minBuild ? Fmt("Needs Windows build %u or newer.", t.minBuild).c_str() : "Not available on this Windows version.");
-            else if (r.state == State::NotPresent) Tooltip("Everything this removes is already gone from this PC.");
-            else if (r.oneWay) Tooltip("Already applied, and this change cannot be switched back. Use Activity > Undo or a restore point.");
-        }
+        if (r.state == State::NotApplicable) Tooltip("This tweak is unavailable on this build of Windows.");
+        else if (r.state == State::NotPresent) Tooltip("This app or component is already absent.");
 
-        // texts
-        const float tx = a.x + S(72);
-        const float right = b.x - S(46);
-        const float stateW = S(150);
-        const float nameMax = right - stateW - tx - S(12);
-        const ImVec2 ns = Measure(FSemi, 14.0f, t.name.c_str());
-        const float ny = g_set.compact ? cy - S(17) : cy - S(19);
-        TextClip(dl, FSemi, 14.0f, ImVec2(tx, ny), nameMax, P.text, t.name.c_str());
-        float tagX = tx + std::min(ns.x, nameMax) + S(10);
-        const float tagY = ny + (ns.y - S(18)) * 0.5f + S(1);
-        auto tag = [&](const char* label, ImU32 col) {
-            if (tagX + TagW(label) > right - stateW) return;
-            tagX += Tag(dl, ImVec2(tagX, tagY), label, col) + S(6);
-        };
-        if (t.tier != Tier::Recommended) tag(t.tier == Tier::Aggressive ? "AGGRESSIVE" : "RISKY", TierColor(t.tier));
-        if (t.src == Source::XLiteImage || t.src == Source::XLiteSetup || t.src == Source::XLiteToolkit) tag("X-LITE", P.faint);
-        if (r.oneWay) tag("ONE-WAY", P.faint);
-        TextClip(dl, FBody, 12.5f, ImVec2(tx, ny + S(g_set.compact ? 19 : 21)), right - stateW - tx, P.mute, t.summary.c_str());
-
-        StateBadge(dl, ImVec2(right, cy), r);
-        // chevron
-        const float rot = ex;
-        const ImVec2 cc(b.x - S(24), cy);
-        Icon(dl, 10.0f, cc, Mix(P.faint, P.dim, hv), rot > 0.5f ? GChevronUp : GChevronDown);
+        TextClip(dl, FSemi, 17, ImVec2(tx, a.y + S(15)), right - tx - ss.x - S(15), P.text, t.name.c_str());
+        TextClip(dl, FBody, 14, ImVec2(tx, a.y + S(48)), right - tx, P.dim, t.summary.c_str());
+        const float foot = a.y + L.collapsed - S(24);
+        StateBadge(dl, ImVec2(right - S(22), foot), r);
+        if (t.tier != Tier::Recommended)
+            Tag(dl, ImVec2(tx, foot - S(9)), t.tier == Tier::Aggressive ? "Aggressive" : "Risky", TierColor(t.tier));
+        else if (r.oneWay)
+            Tag(dl, ImVec2(tx, foot - S(9)), "One-way", P.dim);
+        Icon(dl, 11, ImVec2(right - S(2), foot), P.mute, ex > .5f ? GChevronUp : GChevronDown);
 
         if (clicked) g_ui.expanded = expanded ? -1 : idx;
         if (rightClicked) ImGui::OpenPopup("##rowctx");
@@ -210,8 +185,9 @@ namespace views
 
         if (expanded)
         {
-            const float tw = w - S(72) - S(24);
-            float y = a.y + L.collapsed - S(4);
+            const float tw = w - S(40);
+            Hairline(dl, tx, right, a.y + L.collapsed - S(9), P.line);
+            float y = a.y + L.collapsed + S(2);
             y += TextWrap(dl, FBody, 13.0f, ImVec2(tx, y), tw, P.dim, t.details.c_str()) + S(14);
             if (!t.warning.empty())
             {
@@ -297,60 +273,41 @@ namespace views
             y += S(80);
         }
 
-        // Pass 1: layout (rows grouped into bordered panels, one per category when grouping)
-        struct Item { int idx; float y, h; RowLayout L; bool first, last; };
-        struct Group { float y0, y1; int cat; };
-        std::vector<Item> items;
-        std::vector<Group> groups;
-        items.reserve(rows.size());
-        int prevCat = -2;
-        for (size_t i = 0; i < rows.size(); i++)
+        const int columns = w >= S(720) ? 2 : 1;
+        const float gap = S(14), cardW = (w - gap * (columns - 1)) / columns;
+        int col = 0, previous = -1;
+        float lineHeight = 0;
+        auto nextLine = [&] {
+            if (col) y += lineHeight + gap;
+            col = 0;
+            lineHeight = 0;
+        };
+        for (int idx : rows)
         {
-            const int idx = rows[i];
             const Row& r = g_app.rows[idx];
-            const int cat = groupHeaders ? (int)r.t->cat : -1;
-            if (cat != prevCat)
+            const bool expanded = g_ui.expanded == idx;
+            if (groupHeaders && (int)r.t->cat != previous)
             {
-                if (!groups.empty()) { groups.back().y1 = y; y += S(26); }
-                if (groupHeaders) y += S(24);
-                groups.push_back({ y, y, cat });
-                prevCat = cat;
+                nextLine();
+                previous = (int)r.t->cat;
+                Text(dl, FSemi, 18, ImVec2(o.x + padX, y), P.text, CatInfo(r.t->cat).label);
+                y += S(35);
             }
-            Item it{};
-            it.idx = idx; it.y = y;
-            it.h = RowHeight(r, w, g_ui.expanded == idx, &it.L);
-            it.first = groups.back().y0 == y;
+            if (expanded) nextLine();
+            const float itemW = expanded ? w : cardW;
+            RowLayout layout;
+            const float h = RowHeight(r, itemW, expanded, &layout);
+            const float left = o.x + padX + (cardW + gap) * col;
             if (g_ui.scrollToRow == idx)
             {
-                ImGui::SetScrollY(std::max(0.0f, it.y - o.y - S(140)));
+                ImGui::SetScrollY(fmaxf(0, y - o.y - S(118)));
                 g_ui.scrollToRow = -1;
             }
-            items.push_back(it);
-            y += it.h;
+            if (InView(y, y + h)) DrawRow(dl, idx, ImVec2(left, y), itemW, h, expanded, layout);
+            lineHeight = fmaxf(lineHeight, h);
+            if (++col == columns || expanded) nextLine();
         }
-        if (!groups.empty()) groups.back().y1 = y;
-        for (size_t i = 0; i < items.size(); i++)
-            items[i].last = i + 1 == items.size() || (groupHeaders && g_app.rows[items[i + 1].idx].t->cat != g_app.rows[items[i].idx].t->cat);
-
-        // Pass 2: draw
-        const float R = S(6);
-        for (const Group& g : groups)
-        {
-            if (g.cat >= 0)
-            {
-                char k[64]; snprintf(k, sizeof(k), "%02d  %s", g.cat + 1, CatInfo((Category)g.cat).label);
-                Caps(dl, ImVec2(o.x + padX, g.y0 - S(24)), P.mute, k, 11.0f);
-            }
-            if (InView(g.y0, g.y1)) dl->AddRectFilled(ImVec2(o.x + padX, g.y0), ImVec2(o.x + padX + w, g.y1), P.card, R);
-        }
-        for (const Item& it : items)
-        {
-            if (!InView(it.y - S(10), it.y + it.h + S(10))) continue;
-            DrawRow(dl, it.idx, ImVec2(o.x + padX, it.y), w, it.h, g_ui.expanded == it.idx, it.L, it.last,
-                    (it.first ? ImDrawFlags_RoundTop : 0) | (it.last ? ImDrawFlags_RoundBottom : 0));
-        }
-        for (const Group& g : groups)
-            if (InView(g.y0, g.y1)) dl->AddRect(ImVec2(o.x + padX, g.y0), ImVec2(o.x + padX + w, g.y1), P.line, R, 1.0f);
+        nextLine();
         y += S(40);
         EndScroll(y - o.y);
     }
@@ -422,22 +379,27 @@ namespace views
 
         auto header = [&](ImVec2 p, float w) -> float {
             ImDrawList* dl = ImGui::GetWindowDrawList();
-            char kicker[48]; snprintf(kicker, sizeof(kicker), "CATEGORY %02d", (int)c + 1);
             float y = p.y;
-            const float titleW = w - S(260);
-            y += PageTitle(dl, p, kicker, CatInfo(c).label, CatInfo(c).blurb, titleW);
-            // right: applied meter
-            int applied = 0;
-            const int total = g_app.CountIn(c, &applied);
-            char big[32]; snprintf(big, sizeof(big), "%d", applied);
-            char smallTxt[32]; snprintf(smallTxt, sizeof(smallTxt), "/ %d applied", total);
-            const float rx = p.x + w;
-            const ImVec2 ss = Measure(FBody, 12.5f, smallTxt);
-            TextR(dl, FBody, 12.5f, ImVec2(rx, p.y + S(46)), P.mute, smallTxt);
-            TextR(dl, FDispBold, 32.0f, ImVec2(rx - ss.x - S(8), p.y + S(26)), g_app.scanned ? P.text : P.faint, big);
-            TickMeter(dl, ImVec2(rx - S(200), p.y + S(76)), ImVec2(rx, p.y + S(88)), total ? (float)applied / (float)total : 0.0f, 30, P.accent, P.line2);
-            y += S(18);
-            y += FilterBar(dl, ImVec2(p.x, y), w, all, visible) + S(16);
+            y += PageTitle(dl, p, "", "Tune Windows", "Choose a category and stage the changes you want.", w) + S(18);
+            const int cols = w >= S(900) ? 6 : w >= S(540) ? 4 : 3;
+            const float gap = S(8), tileW = (w - gap * (cols - 1)) / cols;
+            for (int i = 0; i < (int)Category::Count; ++i)
+            {
+                const auto category = static_cast<Category>(i);
+                const auto pos = ImVec2(p.x + (i % cols) * (tileW + gap), y + (i / cols) * S(43));
+                ImGui::PushID(i);
+                if (Button("##category", pos, ImVec2(tileW, S(36)), CatInfo(category).label, category == c ? 1 : 0))
+                {
+                    Navigate(View::Category, category);
+                    g_ui.tierFilter = 0;
+                }
+                Mark("nav:cat" + std::to_string(i));
+                ImGui::PopID();
+            }
+            y += (((int)Category::Count + cols - 1) / cols) * S(43) + S(11);
+            Text(dl, FDispBold, 25, ImVec2(p.x, y), P.text, CatInfo(c).label);
+            y += S(38);
+            y += FilterBar(dl, ImVec2(p.x, y), w, all, visible) + S(18);
             return y - p.y;
         };
         TweakList("##catlist", visible, a, b, S(30), false, header);

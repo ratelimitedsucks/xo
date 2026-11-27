@@ -9,7 +9,7 @@ namespace xo
     Settings g_set;
     bool g_noPersist = false;
 
-    static std::wstring File() { return AppDataDir() + L"\\settings.ini"; }
+    static std::wstring File() { return AppDataDir() + L"\\settings-redesign.ini"; }
 
     void LoadSettings()
     {
