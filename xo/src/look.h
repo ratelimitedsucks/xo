@@ -1,0 +1,76 @@
+// XO — "Set up the X-Lite look": downloads, verifies, installs and configures the free tools that recreate
+// X-Lite's desktop (frosted Explorer, classic Start menu, Everything search), and removes them again.
+//
+// Rules: nothing downloads without the user's consent; every file is verified against a pinned SHA-256
+// before anything runs; only tools XO installed are ever removed; shell-side steps run unelevated.
+// Spec and sources: docs/LOOK-TOOLS.md.
+#pragma once
+#include <atomic>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace xo::look
+{
+    enum class Comp : uint8_t { Everything, OpenShell, BlurMica, Count };
+
+    struct Package
+    {
+        Comp        comp;
+        const char* id;          // "everything"
+        const char* name;        // "Everything"
+        const char* role;        // "Instant file search (replaces X-Lite's Search.exe)"
+        const char* version;
+        const char* publisher;
+        const char* license;
+        const char* homepage;
+        const char* url;         // pinned download
+        const char* sha256;      // lowercase hex of the download
+        uint64_t    size;        // bytes (informational)
+        const char* credit;      // shown in the consent dialog
+    };
+    const Package& Pkg(Comp c);
+    void SetSandbox(bool on);           // demo / tests: simulate under HKCU\Software\XO-Demo\Look
+
+    enum class Status : uint8_t { NotInstalled, Installed, Configured, Foreign, Conflict, Unsupported };
+    struct CompState
+    {
+        Status      status = Status::NotInstalled;
+        bool        byXO = false;        // XO's manifest says XO installed it
+        std::string detail;              // version found, conflict name...
+    };
+    CompState Detect(Comp c);
+    const char* StatusLabel(Status s);
+
+    using Progress = std::function<void(float, const std::string&)>;
+    using LogFn = std::function<void(const std::string&)>;
+
+    struct Options
+    {
+        bool comps[(int)Comp::Count] = { true, true, true };
+        bool sandbox = false;            // simulate every step (no network, no installs)
+        std::atomic<bool>* cancel = nullptr;
+        Progress progress;
+        LogFn log;
+    };
+
+    struct Result
+    {
+        bool ok = false;
+        std::vector<std::pair<std::string, std::string>> perTool;    // name, "ok" / error
+    };
+
+    // Elevated. Downloads + verifies everything first, then installs, configures, restarts Explorer once.
+    Result Install(const Options& o);
+    // Elevated. Removes only what XO's manifest lists, in reverse order.
+    Result Remove(const Options& o);
+
+    // Building blocks (also unit-tested)
+    std::string Sha256File(const std::wstring& file);
+    bool Download(const std::string& url, const std::wstring& file, const std::atomic<bool>* cancel,
+                  const std::function<void(uint64_t, uint64_t)>& progress, std::string& err);
+    std::wstring Dir();                  // %ProgramData%\XO\Look (admin-only ACL via ProgramDataDir)
+    std::string OpenShellXml(bool fluentMetro = true);  // true: Fluent-Metro skin; false: built-in Immersive fallback
+    std::string BlurMicaIni();
+}

@@ -1,0 +1,3 @@
+PASS  initial scan finishes
+shot  02-privacy.png
+0 failure(s)

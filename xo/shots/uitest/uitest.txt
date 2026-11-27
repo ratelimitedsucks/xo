@@ -1,0 +1,93 @@
+PASS  initial scan finishes
+== UI test (demo sandbox: HKCU\Software\XO-Demo, nothing on the system changes) ==
+PASS  click Privacy in the sidebar
+PASS  Privacy page opens
+PASS  found a Privacy tweak that is not applied
+    using tweak telemetry
+PASS  click the row to expand it
+PASS  row expands
+shot  ui-01-expanded.png
+PASS  click again to collapse
+PASS  row collapses
+PASS  flip the switch
+PASS  switch stages an apply
+shot  ui-02-staged.png
+PASS  flip it back
+PASS  switch un-stages
+PASS  right-click the row
+PASS  row menu opens
+shot  ui-02b-row-menu.png
+PASS  row menu: clear staged change
+PASS  menu clears the staged change
+PASS  row menu: stage apply
+PASS  menu stages an apply
+PASS  Discard in the action bar
+PASS  Discard clears pending changes
+PASS  Review & apply
+PASS  review dialog opens
+shot  ui-03-review.png
+PASS  Cancel the review
+PASS  cancel keeps the change staged
+PASS  Apply in the review dialog
+PASS  apply job finishes
+PASS  summary dialog shows
+shot  ui-04-summary.png
+PASS  tweak reads Applied after apply (state = Applied)
+PASS  summary counts 1 applied, 0 failed
+PASS  Done
+PASS  summary closes
+PASS  flip the applied switch off
+PASS  switch stages a revert
+PASS  tweak reads Not applied after revert (state = Not applied)
+PASS  applied again
+PASS  open Activity
+PASS  Activity lists the sessions
+shot  ui-05-activity.png
+PASS  Undo on the newest session
+PASS  undo confirmation opens
+PASS  confirm undo
+PASS  undo restores the previous state (state = Not applied)
+PASS  open Overview
+PASS  stage the Essentials preset
+PASS  preset stages changes
+PASS  open Security
+PASS  filter: risky only
+PASS  risky filter selected
+shot  ui-06-risky-filter.png
+PASS  toggle Hide applied
+PASS  hide applied is on
+PASS  review opens for a risky change
+PASS  Apply is blocked until the risk box is ticked
+PASS  risk acknowledgement ticks
+PASS  open Benchmark
+PASS  Benchmark page opens
+PASS  Test before
+shot  ui-08-bench-running.png
+PASS  Test before finishes
+PASS  before snapshot saved
+PASS  Test after (now)
+PASS  Test after finishes
+PASS  diff table has rows
+shot  ui-09-bench-diff.png
+PASS  Run FPS test
+PASS  FPS test finishes
+PASS  FPS result available
+PASS  open X-Lite look
+PASS  X-Lite look page opens
+shot  ui-10-look.png
+PASS  Set up the X-Lite look
+PASS  consent dialog lists what will be installed
+shot  ui-11-look-consent.png
+PASS  Install and apply
+PASS  look setup finishes
+PASS  every component reads as set up
+shot  ui-12-look-done.png
+PASS  Remove what XO installed
+PASS  removal finishes
+PASS  everything is removed again
+PASS  open Settings
+PASS  choose the Paper theme
+PASS  theme changes
+shot  ui-07-paper-settings.png
+PASS  search finds the Recall tweak
+0 failure(s)

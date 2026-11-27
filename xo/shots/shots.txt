@@ -1,0 +1,23 @@
+PASS  initial scan finishes
+shot  01-overview.png
+shot  02-privacy.png
+shot  03-privacy-expanded.png
+shot  04-ai.png
+shot  05-security-warning.png
+shot  06-pending.png
+shot  07-review.png
+shot  08-summary.png
+shot  09-toolkit.png
+shot  10-preview-after.png
+shot  11-preview-now.png
+shot  12-activity.png
+shot  13-settings.png
+shot  16-look.png
+shot  17-look-consent.png
+shot  18-bench.png
+shot  14-search.png
+shot  15-theme-ember.png
+shot  15-theme-glacier.png
+shot  15-theme-crimson.png
+shot  15-theme-paper.png
+0 failure(s)

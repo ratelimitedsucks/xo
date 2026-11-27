@@ -1,0 +1,36 @@
+# ── Too large for GitHub / not source ─────────────────────────────
+# Windows X-Lite ISO and archives (3GB+; also redistribution of X-Lite's image)
+*.iso
+*.rar
+# Downloaded installers
+/rufus-*.exe
+/rustup-init.exe
+
+# ── Build output (generated) ──────────────────────────────────────
+xo/build/
+build/
+# Rust build output (2.5GB, includes 120MB .pdb files)
+**/target/
+*.pdb
+*.obj
+*.ilk
+*.exp
+*.o
+*.tlog
+
+# ── Bulk reference data, not code (ask to include if needed) ──────
+extracted/
+analysis/
+
+# ── Legacy Rust version: a separate git repo with its own history ─
+# (left untouched; push it on its own if you want it shared)
+xlite-optimizer/
+
+# ── Local settings / secrets ──────────────────────────────────────
+.claude/settings.local.json
+.env
+*.env
+
+# ── OS cruft ──────────────────────────────────────────────────────
+Thumbs.db
+desktop.ini
