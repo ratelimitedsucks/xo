@@ -27,7 +27,7 @@ namespace views
         {
             const char* p = r.pending > 0 ? "WILL APPLY" : "WILL REVERT";
             const float tw = TagW(p);
-            Tag(dl, ImVec2(x - tw, rc.y - S(9)), p, P.accent, true);
+            Tag(dl, ImVec2(x - tw, rc.y - TagHeight() * .5f), p, P.accent, true);
             return;
         }
         if (showLabel)
@@ -174,9 +174,9 @@ namespace views
         const float foot = a.y + L.collapsed - S(24);
         StateBadge(dl, ImVec2(right - S(22), foot), r);
         if (t.tier != Tier::Recommended)
-            Tag(dl, ImVec2(tx, foot - S(9)), t.tier == Tier::Aggressive ? "Aggressive" : "Risky", TierColor(t.tier));
+            Tag(dl, ImVec2(tx, foot - TagHeight() * .5f), t.tier == Tier::Aggressive ? "Aggressive" : "Risky", TierColor(t.tier));
         else if (r.oneWay)
-            Tag(dl, ImVec2(tx, foot - S(9)), "One-way", P.dim);
+            Tag(dl, ImVec2(tx, foot - TagHeight() * .5f), "One-way", P.dim);
         Icon(dl, 11, ImVec2(right - S(2), foot), P.mute, ex > .5f ? GChevronUp : GChevronDown);
 
         if (clicked) g_ui.expanded = expanded ? -1 : idx;

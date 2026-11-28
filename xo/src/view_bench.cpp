@@ -119,7 +119,7 @@ namespace views
                 Text(dl, FMono, 12.0f, ImVec2(colDelta, cy - S(8)), r.v == bench::Verdict::Same ? P.mute : vc, d.c_str());
                 const char* tag = r.v == bench::Verdict::Better ? "BETTER" : r.v == bench::Verdict::Worse ? "WORSE" : "SAME";
                 const float tw = TagW(tag);
-                Tag(dl, ImVec2(x0 + W - S(18) - tw, cy - S(9)), tag, vc, r.v != bench::Verdict::Same);
+                Tag(dl, ImVec2(x0 + W - S(18) - tw, cy - TagHeight() * .5f), tag, vc, r.v != bench::Verdict::Same);
             }
             y += S(38);
             const bool lastInGroup = i + 1 == rows.size() || std::string(rows[i + 1].def->group) != group;

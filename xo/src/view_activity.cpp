@@ -30,19 +30,19 @@ namespace views
         const float padX = S(36);
         const float x0 = a.x + padX, W = b.x - a.x - padX * 2;
         float y = a.y + S(30);
-        y += PageTitle(dl, ImVec2(x0, y), "ACTIVITY", "History & undo",
-                       "Every apply session records the exact previous value of everything it touched. Undo puts this PC back the way it was, not to an assumed default.",
-                       std::min(W, S(720))) + S(22);
+        y += PageTitle(dl, ImVec2(x0, y), "", "History & undo",
+                       "Review recent changes, restore recorded settings, and see what XO did.", W) + S(22);
 
         const float leftW = std::min(S(400), W * 0.42f);
         const float gap = S(16);
         const float bottom = b.y - S(28);
 
         // ---- sessions -------------------------------------------------------------------------------
-        Caps(dl, ImVec2(x0, y), P.mute, "SESSIONS", 11.0f);
-        if (IconButton("##openj", ImVec2(x0 + leftW - S(12), y + S(6)), 24, GFolder, 0, 12.0f)) OpenFolder(g_app.journalDir);
+        const float toolbarY = y, toolbarH = S(32);
+        Text(dl, FSemi, 15, ImVec2(x0, toolbarY + (toolbarH - Measure(FSemi, 15, "Sessions").y) * .5f), P.text, "Sessions");
+        if (IconButton("##openj", ImVec2(x0 + leftW - S(16), toolbarY + toolbarH * .5f), 32, GFolder, 0, 13)) OpenFolder(g_app.journalDir);
         Tooltip("Open the journal folder");
-        const float listTop = y + S(24);
+        const float listTop = toolbarY + toolbarH + S(9);
         dl->AddRectFilled(ImVec2(x0, listTop), ImVec2(x0 + leftW, bottom), P.card, S(6));
         dl->AddRect(ImVec2(x0, listTop), ImVec2(x0 + leftW, bottom), P.line, S(6), 1.0f);
         {
@@ -51,8 +51,9 @@ namespace views
             float sy = o.y;
             if (g_app.sessions.empty())
             {
-                TextWrap(sdl, FBody, 13.0f, ImVec2(o.x + S(18), sy + S(18)), leftW - S(36), P.mute,
-                         "No changes made yet. When you apply tweaks, each session appears here with an Undo button.");
+                Text(sdl, FSemi, 14, ImVec2(o.x + S(18), sy + S(18)), P.text, "No sessions yet");
+                TextWrap(sdl, FBody, 13.5f, ImVec2(o.x + S(18), sy + S(45)), leftW - S(36), P.dim,
+                         "Applied changes appear here with their undo options.");
                 sy += S(80);
             }
             for (size_t i = 0; i < g_app.sessions.size(); i++)
@@ -61,7 +62,7 @@ namespace views
                 ImGui::PushID((int)i);
                 const float h = S(66);
                 const float px = o.x + S(18);
-                Text(sdl, FSemi, 13.5f, ImVec2(px, sy + S(13)), s.undone ? P.mute : P.text, s.title.empty() ? "Session" : s.title.c_str());
+                TextClip(sdl, FSemi, 13.5f, ImVec2(px, sy + S(13)), leftW - S(128), s.undone ? P.mute : P.text, s.title.empty() ? "Session" : s.title.c_str());
                 std::string sub = s.stamp + Fmt("  \xC2\xB7  %d tweak%s  \xC2\xB7  %d record%s", s.tweaks, s.tweaks == 1 ? "" : "s", s.entries, s.entries == 1 ? "" : "s");
                 TextClip(sdl, FMono, 11.0f, ImVec2(px, sy + S(36)), leftW - S(130), P.mute, sub.c_str());
                 if (s.undone) Tag(sdl, ImVec2(o.x + leftW - S(18) - TagW("UNDONE"), sy + S(22)), "UNDONE", P.mute);
@@ -79,15 +80,16 @@ namespace views
 
         // ---- log ----------------------------------------------------------------------------------
         const float lx = x0 + leftW + gap, lw = W - leftW - gap;
-        Caps(dl, ImVec2(lx, y), P.mute, "LOG", 11.0f);
+        const float labelY = toolbarY + (toolbarH - Measure(FSemi, 15, "Log").y) * .5f;
+        Text(dl, FSemi, 15, ImVec2(lx, labelY), P.text, "Log");
         {
             float rx = lx + lw;
             const float bw = ButtonW("Clear");
             rx -= bw;
-            if (Button("##clear", ImVec2(rx, y - S(8)), ImVec2(bw, S(28)), "Clear", 3)) g_app.log.clear();
+            if (Button("##clear", ImVec2(rx, toolbarY), ImVec2(bw, toolbarH), "Clear", 3)) g_app.log.clear();
             const float cw = ButtonW("Copy");
             rx -= cw + S(4);
-            if (Button("##copy", ImVec2(rx, y - S(8)), ImVec2(cw, S(28)), "Copy", 3))
+            if (Button("##copy", ImVec2(rx, toolbarY), ImVec2(cw, toolbarH), "Copy", 3))
             {
                 std::string all;
                 for (const LogLine& l : g_app.log) all += l.time + "  " + l.text + "\r\n";
@@ -95,34 +97,36 @@ namespace views
             }
             int problems = 0;
             for (const LogLine& l : g_app.log) problems += l.level == LogLevel::Warn || l.level == LogLevel::Error;
-            float px = lx + CapsW("LOG", 11.0f) + S(18);
-            if (Pill("##la", ImVec2(px, y - S(8)), "All", g_ui.logFilter == 0)) g_ui.logFilter = 0;
+            float px = lx + Measure(FSemi, 15, "Log").x + S(14);
+            if (Pill("##la", ImVec2(px, toolbarY + S(2)), "All", g_ui.logFilter == 0)) g_ui.logFilter = 0;
             px += PillW("All") + S(6);
-            if (Pill("##lp", ImVec2(px, y - S(8)), "Problems", g_ui.logFilter == 1, problems)) g_ui.logFilter = 1;
+            if (Pill("##lp", ImVec2(px, toolbarY + S(2)), "Problems", g_ui.logFilter == 1, problems)) g_ui.logFilter = 1;
         }
         dl->AddRectFilled(ImVec2(lx, listTop), ImVec2(lx + lw, bottom), P.panel, S(6));
         dl->AddRect(ImVec2(lx, listTop), ImVec2(lx + lw, bottom), P.line, S(6), 1.0f);
         {
             ImVec2 o = BeginScroll("##log", ImVec2(lx + 1, listTop + 1), ImVec2(lw - 2, bottom - listTop - 2));
             ImDrawList* ldl = ImGui::GetWindowDrawList();
-            const float lh = S(19);
-            float ly = o.y + S(10);
-            int shown = 0;
+            const float timeX = o.x + S(16);
+            const float textX = timeX + Measure(FMono, 12.5f, "00:00:00").x + S(16);
+            const float textW = fmaxf(S(45), lw - (textX - o.x) - S(16));
+            float ly = o.y + S(13);
             for (const LogLine& l : g_app.log)
             {
                 if (g_ui.logFilter == 1 && l.level != LogLevel::Warn && l.level != LogLevel::Error) continue;
-                if (InView(ly, ly + lh))
+                const float h = fmaxf(S(24), WrapHeight(FBody, 13.5f, textW, l.text.c_str()) + S(8));
+                if (InView(ly, ly + h))
                 {
-                    ImU32 c = l.level == LogLevel::Error ? P.danger : l.level == LogLevel::Warn ? P.warn : l.level == LogLevel::Ok ? P.accent :
-                              l.level == LogLevel::Step ? P.text : P.dim;
-                    Text(ldl, FMono, 11.5f, ImVec2(o.x + S(14), ly), P.faint, l.time.c_str());
-                    TextClip(ldl, FMono, 11.5f, ImVec2(o.x + S(84), ly), lw - S(100), c, l.text.c_str());
+                    const ImU32 ink = l.level == LogLevel::Error ? P.danger :
+                        l.level == LogLevel::Warn ? P.warn : l.level == LogLevel::Ok ? P.good : P.text;
+                    Text(ldl, FMono, 12.5f, ImVec2(timeX, ly), P.dim, l.time.c_str());
+                    TextWrap(ldl, FBody, 13.5f, ImVec2(textX, ly), textW, ink, l.text.c_str());
                 }
-                ly += lh;
-                shown++;
+                ly += h;
             }
             static size_t lastCount = 0;
-            if (g_app.log.size() != lastCount && ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - S(40)) ImGui::SetScrollHereY(1.0f);
+            if (g_app.log.size() != lastCount && ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - S(24))
+                ImGui::SetScrollY(fmaxf(0, ly - o.y + S(10) - ImGui::GetWindowHeight()));
             lastCount = g_app.log.size();
             EndScroll(ly - o.y + S(10));
         }

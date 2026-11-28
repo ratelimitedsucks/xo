@@ -1,4 +1,4 @@
-"""Renders the XO app icon (res/app.ico): a carbon tile with a volt X and an off-white O.
+"""Renders the XO app icon (res/app.ico): the XO Optimizer black-and-white monogram.
 
 Run:  python -I tools/make_icon.py
 """
@@ -8,10 +8,9 @@ from PIL import Image, ImageDraw
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "res", "app.ico")
 
-BG = (15, 16, 19, 255)
-EDGE = (46, 49, 56, 255)
-VOLT = (200, 245, 90, 255)
-INK = (237, 238, 240, 255)
+BG = (19, 19, 19, 255)
+EDGE = (97, 97, 97, 255)
+INK = (250, 250, 250, 255)
 
 
 def render(size: int) -> Image.Image:
@@ -22,15 +21,15 @@ def render(size: int) -> Image.Image:
     r = int(S * 0.22)
     d.rounded_rectangle([0, 0, S - 1, S - 1], radius=r, fill=BG, outline=EDGE, width=max(ss, int(S * 0.02)))
     # mark geometry: X and O of equal height, centred
-    h = S * (0.30 if size >= 32 else 0.36)
+    h = S / 3
     t = h * 0.24
-    gap = h * 0.30
+    gap = h * 0.22
     total = h * 2 + gap
     x0 = (S - total) / 2
     y0 = (S - h) / 2
     inset = t * 0.45
-    d.line([(x0 + inset, y0 + inset), (x0 + h - inset, y0 + h - inset)], fill=VOLT, width=int(t))
-    d.line([(x0 + h - inset, y0 + inset), (x0 + inset, y0 + h - inset)], fill=VOLT, width=int(t))
+    d.line([(x0 + inset, y0 + inset), (x0 + h - inset, y0 + h - inset)], fill=INK, width=int(t))
+    d.line([(x0 + h - inset, y0 + inset), (x0 + inset, y0 + h - inset)], fill=INK, width=int(t))
     ox = x0 + h + gap
     d.ellipse([ox, y0, ox + h, y0 + h], outline=INK, width=int(t * 0.92))
     return im.resize((size, size), Image.LANCZOS)

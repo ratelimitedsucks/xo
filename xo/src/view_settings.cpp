@@ -1,4 +1,4 @@
-// Settings: appearance, behaviour, data, about.
+// Settings: appearance, behaviour, and files.
 #include "views.h"
 #include "settings.h"
 #include "sysinfo.h"
@@ -36,21 +36,24 @@ namespace views
         float y = o.y + S(30);
         y += PageTitle(dl, ImVec2(x0, y), "", "Settings", "Choose how XO looks and behaves.", W) + S(26);
 
+        const int selectedTheme = g_set.theme >= 0 && g_set.theme < kThemeCount ? g_set.theme : 0;
         // ---- appearance ---------------------------------------------------------------------------
         y += Section(dl, x0, y, "THEME");
         {
             const int n = kThemeCount;
             const float gap = S(12);
-            const float cw = (W - gap * (float)(n - 1)) / (float)n, ch = S(118);
+            const int columns = W >= S(810) ? n : W >= S(440) ? 3 : 2;
+            const float cw = (W - gap * (columns - 1)) / columns, ch = S(118);
             for (int i = 0; i < n; i++)
             {
                 const ThemeDef& t = kThemes[i];
-                const ImVec2 ca(x0 + (cw + gap) * (float)i, y), cb(ca.x + cw, y + ch);
+                const ImVec2 ca(x0 + (cw + gap) * (i % columns), y + (ch + gap) * (i / columns));
+                const ImVec2 cb(ca.x + cw, ca.y + ch);
                 ImGui::PushID(i);
                 bool hov = false;
                 if (Hit("##theme", ca, ImVec2(cw, ch), &hov)) { g_set.theme = i; SaveSettings(); }
                 Mark("theme:" + std::to_string(i));
-                const bool sel = g_set.theme == i;
+                const bool sel = selectedTheme == i;
                 // miniature of the theme itself
                 dl->AddRectFilled(ca, cb, t.bg, S(6));
                 dl->AddRectFilled(ca, ImVec2(ca.x + cw * 0.28f, cb.y), t.panel, S(6), ImDrawFlags_RoundLeft);
@@ -62,29 +65,33 @@ namespace views
                 }
                 dl->AddRectFilled(ImVec2(ca.x + S(8), ca.y + S(16)), ImVec2(ca.x + cw * 0.28f - S(8), ca.y + S(20)), t.accent, S(1));
                 dl->AddRectFilled(ImVec2(ca.x, cb.y - S(34)), cb, t.card, S(6), ImDrawFlags_RoundBottom);
-                Text(dl, FSemi, 12.5f, ImVec2(ca.x + S(12), cb.y - S(26)), t.text, t.name);
+                TextClip(dl, FSemi, 12.5f, ImVec2(ca.x + S(12), cb.y - S(26)), cw - S(24), t.text, t.name);
                 dl->AddRect(ca, cb, sel ? P.accent : (hov ? P.mute : P.line2), S(6), sel ? Sf(2.0f) : 1.0f);
                 ImGui::PopID();
                 if (hov) { ImGui::SetCursorScreenPos(ca); ImGui::Dummy(ImVec2(cw, ch)); Tooltip(t.blurb); }
             }
-            y += ch + S(22);
+            const int rows = (n + columns - 1) / columns;
+            y += rows * ch + (rows - 1) * gap + S(22);
         }
 
-        Text(dl, FSemi, 13.5f, ImVec2(x0, y), P.text, "Accent");
-        Text(dl, FBody, 12.5f, ImVec2(x0, y + S(20)), P.mute, "The colour of switches, progress and anything that is on.");
+        if (!kThemes[selectedTheme].monochrome)
         {
-            float sx = x0 + W - S(14);
-            for (int i = kAccentCount - 1; i >= -1; i--)
+            Text(dl, FSemi, 13.5f, ImVec2(x0, y), P.text, "Accent");
+            Text(dl, FBody, 12.5f, ImVec2(x0, y + S(20)), P.mute, "The colour of switches, progress and anything that is on.");
             {
-                ImU32 col = i < 0 ? kThemes[g_set.theme].accent : kAccents[i].col;
-                char id[16]; snprintf(id, sizeof(id), "##acc%d", i);
-                if (Swatch(id, ImVec2(sx, y + S(18)), S(10), col, g_set.accent == i)) { g_set.accent = i; SaveSettings(); }
-                Tooltip(i < 0 ? "Theme default" : kAccents[i].name);
-                sx -= S(32);
-                if (i == 0) sx -= S(10);
+                float sx = x0 + W - S(14);
+                for (int i = kAccentCount - 1; i >= -1; i--)
+                {
+                    ImU32 col = i < 0 ? kThemes[selectedTheme].accent : kAccents[i].col;
+                    char id[16]; snprintf(id, sizeof(id), "##acc%d", i);
+                    if (Swatch(id, ImVec2(sx, y + S(18)), S(10), col, g_set.accent == i)) { g_set.accent = i; SaveSettings(); }
+                    Tooltip(i < 0 ? "Theme default" : kAccents[i].name);
+                    sx -= S(32);
+                    if (i == 0) sx -= S(10);
+                }
             }
+            y += S(55);
         }
-        y += S(50);
         Hairline(dl, x0, x0 + W, y, P.line);
         y += S(4);
 
@@ -128,16 +135,6 @@ namespace views
             y += S(34) + S(40);
         }
 
-        // ---- about ----------------------------------------------------------------------------------
-        y += Section(dl, x0, y, "ABOUT");
-        Logo(dl, ImVec2(x0, y + S(4)), S(22), P.accent, P.text);
-        Text(dl, FDispSemi, 16.0f, ImVec2(x0 + S(66), y + S(4)), P.text, "XO 1.0");
-        Text(dl, FMono, 11.0f, ImVec2(x0 + S(66), y + S(26)), P.mute, Fmt("built %s  \xC2\xB7  %zu tweaks", __DATE__, g_app.rows.size()).c_str());
-        y += S(48);
-        y += TextWrap(dl, FBody, 12.5f, ImVec2(x0, y), W, P.dim,
-                      "XO started from a reverse-engineering of the Windows X-Lite Optimum 11 25H2 image: every registry value, service, task and "
-                      "app removal it bakes in, plus documented Microsoft policies for the newer AI and telemetry features. It runs entirely on this PC, "
-                      "needs no installer, and never sends anything anywhere. Tweaks marked X-LITE came from that image; the rest name their source in the details.") + S(40);
         EndScroll(y - o.y);
     }
 }

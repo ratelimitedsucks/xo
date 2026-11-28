@@ -54,7 +54,7 @@ plus `dist\xo-cli.exe` for scripts.
   `img0.jpg`, and the two dark pointer sets use the original `DarkElegant` and `DarkCrystal` directories.
   XO keeps the applied media in your local profile. Activity can restore a prior static wallpaper and
   the prior pointer values. Use Windows Personalization to restore a slideshow or per-monitor setup.
-- **Five themes** (warm-white Canvas, Ember, Glacier, Crimson, Paper), eight accents, UI scale,
+- **Six themes** (Canvas, Ember, Glacier, Crimson, Paper, and Monochrome), eight accents, UI scale,
   density and motion settings. XO follows the Windows reduced-motion setting.
 
 ## Running it

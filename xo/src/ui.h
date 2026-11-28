@@ -81,8 +81,9 @@ namespace ui
     bool   Checkbox(const char* id, ImVec2 pos, bool* v, const char* label);
     bool   Segmented(const char* id, ImVec2 pos, float w, float h, int* v, const char* const* labels, int n);
     bool   SearchBox(const char* id, ImVec2 pos, float w, float h, char* buf, size_t n, const char* hint, bool focus = false);
-    float  TagW(const char* label);
-    float  Tag(ImDrawList* dl, ImVec2 pos, const char* label, ImU32 col, bool filled = false);
+    float  TagW(const char* label, ImWchar glyph = 0);
+    float  TagHeight();
+    float  Tag(ImDrawList* dl, ImVec2 pos, const char* label, ImU32 col, bool filled = false, ImWchar glyph = 0);
     bool   Swatch(const char* id, ImVec2 center, float r, ImU32 col, bool selected);
     void   Tooltip(const char* text, float wrap = 320.0f);
     void   NoDrag(ImVec2 a, ImVec2 b);                 // mark a title-bar rect as interactive

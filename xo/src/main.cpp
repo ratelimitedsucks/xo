@@ -425,7 +425,29 @@ namespace
         d.Check(d.Click("theme:4"), "choose the Paper theme");
         d.Check(g_set.theme == 4, "theme changes");
         d.Shot("ui-07-paper-settings");
+        const int accent = g_set.accent;
+        g_set.accent = 1;
+        d.Check(d.Click("theme:5"), "select Monochrome");
+        d.Check(g_set.theme == 5 && P.accent == IM_COL32(244, 244, 244, 255),
+                "Monochrome stays neutral with a saved color accent");
+        d.Shot("ui-settings-monochrome");
+        g_set.accent = accent;
         g_set.theme = theme;
+
+        d.Check(d.Click("nav:tune"), "open Tune to check scrolling");
+        d.Check(d.Click("nav:cat0"), "open the Privacy cards");
+        ImRect initial;
+        if (ui::FindMark("row:" + id, initial))
+        {
+            ImGui::GetIO().AddMousePosEvent(initial.GetCenter().x, initial.GetCenter().y);
+            d.Frame(2);
+            ImGui::GetIO().AddMouseWheelEvent(0.0f, -8.0f);
+            d.Frame(6);
+            ImRect moved;
+            d.Check(!ui::FindMark("row:" + id, moved) || moved.Min.y < initial.Min.y,
+                    "wheel scrolls the page with the scrollbar hidden");
+        }
+        else d.Check(false, "first Privacy card is visible before scrolling");
 
         // search
         strcpy_s(g_ui.search, "recall");
@@ -488,7 +510,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int showCmd)
     }
 
     AppWindow win;
-    if (!win.Create(L"XO", width, height, offscreen, forcedDpi)) { gfx::Shutdown(); return 1; }
+    if (!win.Create(L"XO Optimizer", width, height, offscreen, forcedDpi)) { gfx::Shutdown(); return 1; }
     win.onDraw = [&] { views::DrawFrame(win); };
 
     g_app.Init(demo, win.hwnd);

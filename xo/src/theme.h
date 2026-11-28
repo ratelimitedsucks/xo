@@ -22,6 +22,7 @@ namespace xo
         const char* blurb;
         bool  light;
         ImU32 bg, panel, card, cardHi, raised, line, line2, text, dim, mute, faint, accent, warn, danger, good;
+        bool monochrome = false;
     };
     extern const ThemeDef kThemes[];
     extern const int kThemeCount;

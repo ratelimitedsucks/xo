@@ -37,7 +37,8 @@ static ImFont* AddFont(ImFontAtlas* atlas, std::vector<uint8_t>& data, const cha
     ImFontConfig cfg;
     cfg.FontDataOwnedByAtlas = false;
     cfg.PixelSnapH = true;
-    cfg.FontLoaderFlags = ImGuiFreeTypeLoaderFlags_LightHinting;
+    // Use Segoe UI's native hinting for the small text in the workspace.
+    cfg.FontLoaderFlags = 0;
     snprintf(cfg.Name, sizeof(cfg.Name), "%s", name);
     return atlas->AddFontFromMemoryTTF(data.data(), (int)data.size(), 16.0f, &cfg);
 }

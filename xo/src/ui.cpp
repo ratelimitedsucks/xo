@@ -150,7 +150,7 @@ namespace ui
         }
     }
 
-    static float TextPixels(float size) { return (size < 16 ? fmaxf(13.0f, size + 1.75f) : size + 1.0f) * scale; }
+    static float TextPixels(float size) { return floorf((size < 16 ? fmaxf(14.0f, size + 1.75f) : size + 1.0f) * scale + .5f); }
 
     static float Track(float t) { return t == 0.0f ? 0.0f : t * scale; }
 
@@ -548,7 +548,7 @@ namespace ui
         dl->AddRect(pos, b, Mix(P.line, A(P.accent, 0.8f), f), S(4), 1.0f);
         Icon(dl, 12.0f, ImVec2(pos.x + S(16), pos.y + h * 0.5f), Mix(P.mute, P.text, f), GSearch);
         ImGui::SetCursorScreenPos(ImVec2(pos.x + S(30), pos.y + (h - S(13) * 1.33f) * 0.5f - S(2)));
-        ImGui::PushFont(Font(FBody), 15.0f * scale);
+        ImGui::PushFont(Font(FBody), TextPixels(13.0f));
         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0, S(2)));
         ImGui::SetNextItemWidth(w - S(30) - S(28));
         if (focus) ImGui::SetKeyboardFocusHere();
@@ -568,16 +568,24 @@ namespace ui
         return changed;
     }
 
-    float TagW(const char* label) { return CapsW(label, 10.0f) + S(12); }
+    float TagHeight() { return S(23); }
 
-    float Tag(ImDrawList* dl, ImVec2 pos, const char* label, ImU32 col, bool filled)
+    float TagW(const char* label, ImWchar glyph)
     {
-        const float w = TagW(label), h = S(18);
+        return ceilf(Measure(FSemi, 11.5f, label).x) + S(16) + (glyph ? S(19) : 0);
+    }
+
+    float Tag(ImDrawList* dl, ImVec2 pos, const char* label, ImU32 col, bool filled, ImWchar glyph)
+    {
+        const float w = TagW(label, glyph), h = TagHeight();
+        pos = ImVec2(roundf(pos.x), roundf(pos.y));
         const ImVec2 b(pos.x + w, pos.y + h);
-        if (filled) dl->AddRectFilled(pos, b, A(col, 0.16f), S(3));
-        dl->AddRect(pos, b, A(col, filled ? 0.0f : 0.45f), S(3), 1.0f);
-        const ImVec2 ts = Measure(FDispSemi, 10.0f, label, nullptr, 1.1f);
-        Caps(dl, ImVec2(pos.x + S(6), pos.y + (h - ts.y) * 0.5f), col, label, 10.0f);
+        if (filled) dl->AddRectFilled(pos, b, A(col, .14f), S(6));
+        dl->AddRect(pos, b, A(col, filled ? .30f : .55f), S(6));
+        const float baseline = pos.y + h * .5f;
+        const float iconWidth = glyph ? S(19) : 0;
+        if (glyph) Icon(dl, 11.5f, ImVec2(pos.x + S(13), baseline), col, glyph);
+        TextC(dl, FSemi, 11.5f, ImVec2(pos.x + (w + iconWidth) * .5f, baseline), col, label);
         return w;
     }
 
@@ -605,7 +613,7 @@ namespace ui
         ImGui::PushStyleColor(ImGuiCol_Border, P.line2);
         if (ImGui::BeginTooltip())
         {
-            ImGui::PushFont(Font(FBody), 12.5f * scale);
+            ImGui::PushFont(Font(FBody), TextPixels(12.5f));
             ImGui::PushTextWrapPos(S(wrap));
             ImGui::TextUnformatted(text);
             ImGui::PopTextWrapPos();
@@ -627,7 +635,7 @@ namespace ui
     ImVec2 BeginScroll(const char* id, ImVec2 pos, ImVec2 size)
     {
         ImGui::SetCursorScreenPos(pos);
-        ImGui::BeginChild(id, size, ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
+        ImGui::BeginChild(id, size, ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar);
         const ImVec2 wp = ImGui::GetWindowPos();
         g_scrollTop = wp.y;
         g_scrollBottom = wp.y + size.y;

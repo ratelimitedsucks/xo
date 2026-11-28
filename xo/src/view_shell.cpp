@@ -92,17 +92,21 @@ namespace views
         dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, th), P.panel);
         Hairline(dl, 0, W, th - 1, P.line);
 
-        // Mark + wordmark
-        const float mh = S(12);
-        dl->AddRectFilled(ImVec2(S(22), S(12)), ImVec2(S(61), S(51)), P.accent, S(11));
-        Logo(dl, ImVec2(S(28), floorf((th - mh) * 0.5f)), mh, P.onAccent, P.onAccent);
-        Text(dl, FDispBold, 17, ImVec2(S(73), S(20)), P.text, "XO Optimizer");
+        const float tile = S(39), tileY = floorf((th - tile) * .5f);
+        const ImVec2 mark(S(22), tileY);
+        const ImU32 iconInk = IM_COL32(250, 250, 250, 255);
+        dl->AddRectFilled(mark, ImVec2(mark.x + tile, mark.y + tile), IM_COL32(19, 19, 19, 255), S(10));
+        dl->AddRect(mark, ImVec2(mark.x + tile, mark.y + tile), IM_COL32(97, 97, 97, 255), S(10));
+        const float capH = S(13);
+        Logo(dl, ImVec2(mark.x + (tile - capH * 2.22f) * .5f, mark.y + (tile - capH) * .5f), capH, iconInk, iconInk);
+        const float brandH = Measure(FDispBold, 17, "XO Optimizer").y;
+        Text(dl, FDispBold, 17, ImVec2(S(73), (th - brandH) * .5f), P.text, "XO Optimizer");
 
         // Search, aligned with the page column
         const bool elevated = g_app.demo || Sys().elevated;
         const char* admin = "Restart as admin";
-        const char* badge = g_app.demo ? "DEMO \xC2\xB7 SANDBOXED" : "ADMINISTRATOR";
-        const float privilegeWidth = elevated ? TagW(badge) + S(20) : ButtonW(admin, GShield);
+        const char* badge = g_app.demo ? "Demo sandbox" : "Administrator";
+        const float privilegeWidth = elevated ? TagW(badge, GShield) : ButtonW(admin, GShield);
         const float sx = S(226);
         const float sw = fmaxf(S(90), fminf(S(410), W - sx - S(170) - privilegeWidth)), sh = S(36);
         const ImVec2 sp(sx, floorf((th - sh) * 0.5f));
@@ -139,9 +143,8 @@ namespace views
         const float rx = W - bw * 3 - S(14);
         if (elevated)
         {
-            const ImVec2 p(rx - privilegeWidth, floorf((th - S(18)) * 0.5f));
-            Icon(dl, 11.0f, ImVec2(p.x + S(7), p.y + S(9)), g_app.demo ? P.warn : P.accent, GShield);
-            Tag(dl, ImVec2(p.x + S(20), p.y), badge, g_app.demo ? P.warn : P.accent);
+            const ImVec2 p(rx - privilegeWidth, (th - TagHeight()) * .5f);
+            Tag(dl, p, badge, g_app.demo ? P.warn : P.accent, true, GShield);
         }
         else
         {
@@ -189,14 +192,12 @@ namespace views
             if (weight > .01f)
                 dl->AddRectFilled(pos, ImVec2(pos.x + step - S(4), pos.y + S(38)), A(P.accent, .11f * weight), S(9));
             const float labelW = Measure(FSemi, labelSize, tab.label).x;
-            TextClip(dl, FSemi, labelSize, ImVec2(x + fmaxf(S(6), (step - labelW) * .5f), y + S(17)),
-                     step - S(12), Mix(P.dim, P.accent, weight), tab.label);
-            if (active)
-            {
-                const float lineW = fminf(step - S(14), labelW + S(9));
-                dl->AddRectFilled(ImVec2(x + (step - lineW) * .5f, bottom.y - S(3)),
-                                  ImVec2(x + (step + lineW) * .5f, bottom.y), P.accent, S(2));
-            }
+            const ImU32 ink = Mix(P.dim, P.accent, weight);
+            if (labelW <= step - S(12))
+                TextC(dl, FSemi, labelSize, ImVec2(x + step * .5f, pos.y + S(19)), ink, tab.label);
+            else
+                TextClip(dl, FSemi, labelSize, ImVec2(x + S(6), pos.y + (S(38) - Measure(FSemi, labelSize, tab.label).y) * .5f),
+                         step - S(12), ink, tab.label);
             x += step;
             ImGui::PopID();
         }
