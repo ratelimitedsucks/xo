@@ -354,6 +354,43 @@ namespace xo
             return true;
         }
 
+        SC_HANDLE OpenServiceHandle(const std::string& name, DWORD access, DWORD& error)
+        {
+            SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
+            if (!scm) { error = GetLastError(); return nullptr; }
+            SC_HANDLE service = OpenServiceW(scm, W(name).c_str(), access);
+            if (!service) error = GetLastError();
+            CloseServiceHandle(scm);
+            return service;
+        }
+
+        bool SvcRunning(const std::string& name)
+        {
+            if (e->opt_.sandbox) return false;
+            DWORD error = 0;
+            SC_HANDLE service = OpenServiceHandle(name, SERVICE_QUERY_STATUS, error);
+            if (!service) return false;
+            SERVICE_STATUS status{};
+            const bool running = QueryServiceStatus(service, &status) && status.dwCurrentState == SERVICE_RUNNING;
+            CloseServiceHandle(service);
+            return running;
+        }
+
+        bool StartStoppedService(const std::string& name, std::string& err)
+        {
+            if (e->opt_.sandbox) return true;
+            DWORD error = 0;
+            SC_HANDLE service = OpenServiceHandle(name, SERVICE_START, error);
+            if (service)
+            {
+                if (!StartServiceW(service, 0, nullptr)) error = GetLastError();
+                CloseServiceHandle(service);
+            }
+            if (!error || error == ERROR_SERVICE_ALREADY_RUNNING) return true;
+            err = "restart service " + name + ": " + ErrText(error);
+            return false;
+        }
+
         bool SvcSet(const std::string& name, uint32_t start, bool stopNow, std::string& err, const LogFn& log)
         {
             if (e->opt_.sandbox)
@@ -864,7 +901,11 @@ namespace xo
                 if (log) log("    (service " + a.key + " is not installed; skipped)");
                 return true;
             }
-            if (j) j->ServiceStart(a.key, prior);
+            if (j)
+            {
+                const bool stopsService = a.stop && (a.num == START_DISABLED || a.num == START_MANUAL);
+                j->ServiceStart(a.key, prior, stopsService && prior != START_DISABLED && I.SvcRunning(a.key));
+            }
             if (prior == (uint32_t)a.num && !a.stop) return true;
             return I.SvcSet(a.key, (uint32_t)a.num, a.stop, err, log);
         }
@@ -1036,7 +1077,7 @@ namespace xo
         return impl_->DeleteTree(h, key, err);
     }
 
-    bool Engine::RestoreServiceStart(const std::string& name, uint32_t start, std::string& err)
+    bool Engine::RestoreServiceStart(const std::string& name, uint32_t start, std::string& err, bool wasRunning)
     {
         uint32_t cur = 0; bool readable = true;
         if (!impl_->SvcStart(name, cur, readable))
@@ -1044,8 +1085,8 @@ namespace xo
             if (!readable) { err = "cannot read service " + name; return false; }
             return true;   // gone: nothing to restore
         }
-        if (cur == start) return true;
-        return impl_->SvcSet(name, start, false, err, nullptr);
+        if (cur != start && !impl_->SvcSet(name, start, false, err, nullptr)) return false;
+        return !wasRunning || impl_->StartStoppedService(name, err);
     }
 
     bool Engine::RestoreTaskEnabled(const std::string& path, bool enabled, std::string& err)

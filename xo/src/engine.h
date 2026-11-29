@@ -86,7 +86,7 @@ namespace xo
         bool  RestoreRegValue(Hive h, const std::string& key, const std::string& name, uint32_t type, const std::vector<uint8_t>& data, std::string& err);
         bool  RestoreRegAbsent(Hive h, const std::string& key, const std::string& name, const std::string& topCreated, std::string& err);
         bool  RestoreRegKeyAbsent(Hive h, const std::string& key, std::string& err);
-        bool  RestoreServiceStart(const std::string& name, uint32_t start, std::string& err);
+        bool  RestoreServiceStart(const std::string& name, uint32_t start, std::string& err, bool wasRunning = false);
         bool  RestoreTaskEnabled(const std::string& path, bool enabled, std::string& err);
         bool  RestoreTaskXml(const std::string& path, const std::wstring& xmlFile, std::string& err);
 

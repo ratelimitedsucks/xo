@@ -34,7 +34,7 @@ namespace xo
         void RegValue(Hive h, const std::string& key, const std::string& name, uint32_t type, const std::vector<uint8_t>& data);
         void RegAbsent(Hive h, const std::string& key, const std::string& name, const std::string& topCreated);
         void RegKey(Hive h, const std::string& key);
-        void ServiceStart(const std::string& name, uint32_t start);
+        void ServiceStart(const std::string& name, uint32_t start, bool wasRunning = false);
         void ServiceDeleted(const std::string& name, const std::wstring& backupReg);
         void TaskEnabled(const std::string& path, bool enabled);
         void TaskDeleted(const std::string& path, bool wasEnabled, const std::wstring& xmlFile);

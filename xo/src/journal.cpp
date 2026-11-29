@@ -126,7 +126,10 @@ namespace xo
         Line({ "REGNONE", HiveStr(h), key, name, topCreated });
     }
     void Journal::RegKey(Hive h, const std::string& key) { Line({ "REGKEY", HiveStr(h), key }); }
-    void Journal::ServiceStart(const std::string& name, uint32_t start) { Line({ "SVCSTART", name, std::to_string(start) }); }
+    void Journal::ServiceStart(const std::string& name, uint32_t start, bool wasRunning)
+    {
+        Line({ "SVCSTART", name, std::to_string(start), wasRunning ? "1" : "0" });
+    }
     void Journal::ServiceDeleted(const std::string& name, const std::wstring& backupReg) { Line({ "SVCDEL", name, U(backupReg) }); }
     void Journal::TaskEnabled(const std::string& path, bool enabled) { Line({ "TASKEN", path, enabled ? "1" : "0" }); }
     void Journal::TaskDeleted(const std::string& path, bool wasEnabled, const std::wstring& xmlFile)
@@ -228,7 +231,7 @@ namespace xo
             else if (k == "WALLPAPER" && f.size() >= 2)
                 ok = e.SetWallpaper(W(f[1]), err);
             else if (k == "SVCSTART" && f.size() >= 3)
-                ok = e.RestoreServiceStart(f[1], (uint32_t)strtoul(f[2].c_str(), nullptr, 10), err);
+                ok = e.RestoreServiceStart(f[1], (uint32_t)strtoul(f[2].c_str(), nullptr, 10), err, f.size() >= 4 && f[3] == "1");
             else if (k == "TASKEN" && f.size() >= 3)
                 ok = e.RestoreTaskEnabled(f[1], f[2] == "1", err);
             else if (k == "TASKDEL" && f.size() >= 4)
