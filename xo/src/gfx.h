@@ -24,6 +24,8 @@ namespace gfx
     void    Shutdown();
     Texture CreateTexture(const uint32_t* rgba, int w, int h);       // straight-alpha RGBA8
     Texture LoadImage(const wchar_t* path);                            // via WIC; empty on failure
+    Texture LoadImageResource(int id);
+    Texture CaptureDisplay(HMONITOR monitor);
     bool    SavePng(ID3D11Texture2D* tex, int w, int h, const wchar_t* path);   // opaque BGRA8 texture -> PNG
     bool    SavePixelsPng(const uint8_t* bgra, int w, int h, int stride, const wchar_t* path);
 }

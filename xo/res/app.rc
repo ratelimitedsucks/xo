@@ -1,7 +1,11 @@
 #include <winver.h>
+#include "preview_ids.h"
 
 1 ICON "app.ico"
 1 24 "app.manifest"
+IDR_PREVIEW_START RCDATA "preview-xlite-start.png"
+IDR_PREVIEW_EXPLORER RCDATA "preview-xlite-explorer.png"
+IDR_PREVIEW_CONTEXT RCDATA "preview-xlite-context.png"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION 1,0,0,0

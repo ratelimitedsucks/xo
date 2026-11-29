@@ -6,7 +6,7 @@ namespace xo
 {
     struct Settings
     {
-        int   theme = 0;            // index into theme presets
+        int   theme = 5;            // Monochrome in the theme presets
         int   accent = -1;          // -1 = the theme's own accent, else index into kAccents
         float scale = 1.0f;         // UI scale on top of the monitor DPI
         bool  motion = true;        // animations

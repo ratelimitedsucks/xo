@@ -20,6 +20,7 @@ namespace views
     void DebloatPage(ImVec2 a, ImVec2 b);
     void Toolkit(ImVec2 a, ImVec2 b);
     void Preview(ImVec2 a, ImVec2 b);
+    void ReleasePreview();
     void Activity(ImVec2 a, ImVec2 b);
     void SettingsPage(ImVec2 a, ImVec2 b);
     void BenchPage(ImVec2 a, ImVec2 b);

@@ -131,7 +131,11 @@ namespace views
             y = AppearanceCard(dl, x0, y, W);
             if (Button("##desktop-preview", ImVec2(x0, y + S(2)), ImVec2(ButtonW("Open desktop preview", GView), S(39)),
                        "Open desktop preview", 0, true, GView))
+            {
+                g_ui.previewAfter = true;
+                g_ui.previewSurface = 0;
                 Navigate(View::Preview);
+            }
             EndScroll(y - o.y + S(76));
             return;
         }

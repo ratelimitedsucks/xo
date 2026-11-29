@@ -163,6 +163,7 @@ namespace xo
         std::wstring undoFile;
         int         logFilter = 0;              // 0 all, 1 problems
         bool        previewAfter = true;
+        int         previewSurface = 0;
         float       scrollTo = -1;              // pending scroll for the list
         int         scrollToRow = -1;           // bring this row into view on the next frame
         int         wallpaperChoice = 0, pointerChoice = 0, lookSection = 0;

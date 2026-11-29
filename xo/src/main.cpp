@@ -422,11 +422,12 @@ namespace
 
         // Preview follows the switches in both comparison modes and renders them before applying changes.
         d.Check(d.Click("nav:pv"), "open Desktop Preview");
-        d.Check(d.Click("seg:##pmode:0") && !g_ui.previewAfter, "show the scanned desktop");
+        d.Check(d.Click("seg:##pmode:0") && !g_ui.previewAfter, "show current desktop preview");
         d.Shot("ui-preview-current");
         g_app.StagePreset(kPresets[3]);
         d.Frame(3);
         d.Check(d.Click("seg:##pmode:1") && g_ui.previewAfter, "show proposed desktop changes");
+        d.Check(d.Click("seg:##preview-surface:1"), "show the X-Lite Start reference");
         d.Shot("ui-preview-proposed");
         g_app.ClearPending();
 
@@ -629,6 +630,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int showCmd)
         SaveSettings();
     }
 
+    views::ReleasePreview();
     g_app.Shutdown();
     win.Destroy();
     gfx::Shutdown();

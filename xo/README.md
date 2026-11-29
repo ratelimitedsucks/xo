@@ -27,9 +27,10 @@ plus `dist\xo-cli.exe` for scripts.
   [Oneclick](https://github.com/QuakedK/Oneclick).
 - **Presets**: Essentials (safe for everyone), Privacy, Performance, X-Lite look, X-Lite parity.
 - **Toolkit**: the two-way switches X-Lite ships as scripts (printing, firewall, updates, UAC, widgets, snap, ink).
-- **Desktop preview**. Compare the latest scan with proposed registry changes, pending app removals,
-  and the wallpaper and pointer selections in X-Lite look. The preview is an illustration of the
-  settings XO can read. Individual tweak details can display reference screenshots from `previews`.
+- **Desktop preview**. Capture the display where XO is open or view the current wallpaper.
+  Proposed changes show the selected wallpaper and a summary of staged appearance settings.
+  The Start, Explorer and right-click views display screenshots from the X-Lite 22H2 VM.
+  Display captures stay in memory and can include visible windows.
 - **Benchmark: Test before / Test after.** A diagnostics snapshot covers idle CPU and spikes, driver time,
   context switches, disk and network traffic at idle, processes, services, threads, handles, enabled tasks,
   startup programs, RAM, commit, program start time, small-file writes, boot time, free space, hibernation file
@@ -57,7 +58,7 @@ plus `dist\xo-cli.exe` for scripts.
   `img0.jpg`, and the two dark pointer sets use the original `DarkElegant` and `DarkCrystal` directories.
   XO keeps the applied media in your local profile. Activity can restore a prior static wallpaper and
   the prior pointer values. Use Windows Personalization to restore a slideshow or per-monitor setup.
-- **Six themes** (Canvas, Ember, Glacier, Crimson, Paper, and Monochrome), eight accents, UI scale,
+- **Six themes** (Monochrome by default, Canvas, Ember, Glacier, Crimson, and Paper), eight accents, UI scale,
   density and motion settings. XO follows the Windows reduced-motion setting.
 
 ## Running it

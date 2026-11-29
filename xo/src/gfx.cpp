@@ -57,14 +57,11 @@ namespace gfx
         return t;
     }
 
-    Texture LoadImage(const wchar_t* path)
+    static Texture DecodeImage(IWICImagingFactory* wic, IWICBitmapDecoder* dec)
     {
         Texture t;
-        IWICImagingFactory* wic = nullptr;
-        if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic)))) return t;
-        IWICBitmapDecoder* dec = nullptr; IWICBitmapFrameDecode* frame = nullptr; IWICFormatConverter* conv = nullptr;
-        if (SUCCEEDED(wic->CreateDecoderFromFilename(path, nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec)) &&
-            SUCCEEDED(dec->GetFrame(0, &frame)) && SUCCEEDED(wic->CreateFormatConverter(&conv)) &&
+        IWICBitmapFrameDecode* frame = nullptr; IWICFormatConverter* conv = nullptr;
+        if (SUCCEEDED(dec->GetFrame(0, &frame)) && SUCCEEDED(wic->CreateFormatConverter(&conv)) &&
             SUCCEEDED(conv->Initialize(frame, GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)))
         {
             UINT w = 0, h = 0;
@@ -78,9 +75,94 @@ namespace gfx
         }
         if (conv) conv->Release();
         if (frame) frame->Release();
-        if (dec) dec->Release();
+        return t;
+    }
+
+    Texture LoadImage(const wchar_t* path)
+    {
+        Texture t;
+        IWICImagingFactory* wic = nullptr;
+        if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic)))) return t;
+        IWICBitmapDecoder* dec = nullptr;
+        if (SUCCEEDED(wic->CreateDecoderFromFilename(path, nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec)))
+        {
+            t = DecodeImage(wic, dec);
+            dec->Release();
+        }
         wic->Release();
         return t;
+    }
+
+    Texture LoadImageResource(int id)
+    {
+        const HMODULE module = GetModuleHandleW(nullptr);
+        const HRSRC image = FindResourceW(module, MAKEINTRESOURCEW(id), RT_RCDATA);
+        if (!image) return {};
+        const HGLOBAL data = LoadResource(module, image);
+        auto* bytes = static_cast<BYTE*>(LockResource(data));
+        if (!bytes) return {};
+
+        Texture t;
+        IWICImagingFactory* wic = nullptr;
+        if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic)))) return t;
+        IWICStream* stream = nullptr;
+        IWICBitmapDecoder* dec = nullptr;
+        if (SUCCEEDED(wic->CreateStream(&stream)) &&
+            SUCCEEDED(stream->InitializeFromMemory(bytes, SizeofResource(module, image))) &&
+            SUCCEEDED(wic->CreateDecoderFromStream(stream, nullptr, WICDecodeMetadataCacheOnLoad, &dec)))
+        {
+            t = DecodeImage(wic, dec);
+            dec->Release();
+        }
+        if (stream) stream->Release();
+        wic->Release();
+        return t;
+    }
+
+    Texture CaptureDisplay(HMONITOR monitor)
+    {
+        MONITORINFO info{ sizeof(info) };
+        if (!GetMonitorInfoW(monitor, &info)) return {};
+        const RECT r = info.rcMonitor;
+        const int sourceW = r.right - r.left, sourceH = r.bottom - r.top;
+        if (sourceW <= 0 || sourceH <= 0) return {};
+        const float scale = 1920.0f / (float)(sourceW > sourceH ? sourceW : sourceH);
+        const int w = scale < 1.0f ? (int)(sourceW * scale) : sourceW;
+        const int h = scale < 1.0f ? (int)(sourceH * scale) : sourceH;
+        HDC screen = GetDC(nullptr);
+        if (!screen) return {};
+        HDC memory = CreateCompatibleDC(screen);
+        BITMAPINFO bitmap{};
+        bitmap.bmiHeader.biSize = sizeof(bitmap.bmiHeader);
+        bitmap.bmiHeader.biWidth = w;
+        bitmap.bmiHeader.biHeight = -h;
+        bitmap.bmiHeader.biPlanes = 1;
+        bitmap.bmiHeader.biBitCount = 32;
+        void* bits = nullptr;
+        HBITMAP dib = memory ? CreateDIBSection(screen, &bitmap, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+        Texture captured;
+        if (dib)
+        {
+            HGDIOBJ old = SelectObject(memory, dib);
+            SetStretchBltMode(memory, HALFTONE);
+            SetBrushOrgEx(memory, 0, 0, nullptr);
+            if (StretchBlt(memory, 0, 0, w, h, screen, r.left, r.top, sourceW, sourceH, SRCCOPY | CAPTUREBLT))
+            {
+                GdiFlush();
+                auto* pixels = static_cast<uint32_t*>(bits);
+                for (size_t i = 0; i < (size_t)w * h; ++i)
+                {
+                    const uint32_t p = pixels[i];
+                    pixels[i] = 0xff000000 | (p & 0xff00) | ((p & 0xff) << 16) | ((p >> 16) & 0xff);
+                }
+                captured = CreateTexture(pixels, w, h);
+            }
+            SelectObject(memory, old);
+            DeleteObject(dib);
+        }
+        if (memory) DeleteDC(memory);
+        ReleaseDC(nullptr, screen);
+        return captured;
     }
 
     bool SavePixelsPng(const uint8_t* bgra, int w, int h, int stride, const wchar_t* path)
