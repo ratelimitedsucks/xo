@@ -14,7 +14,7 @@ namespace xo { class Engine; }
 
 namespace xo::look
 {
-    enum class Comp : uint8_t { Everything, OpenShell, BlurMica, StartAllBack, Count };
+    enum class Comp : uint8_t { Everything, OpenShell, BlurMica, StartAllBack, ExplorerToolbar, Count };
 
     struct Package
     {
@@ -50,7 +50,7 @@ namespace xo::look
 
     struct Options
     {
-        bool comps[(int)Comp::Count] = { true, true, true, true };
+        bool comps[(int)Comp::Count] = { true, true, true, true, true };
         bool sandbox = false;            // simulate every step (no network, no installs)
         bool restartExplorer = false;    // the caller also changed native shell settings
         std::atomic<bool>* cancel = nullptr;

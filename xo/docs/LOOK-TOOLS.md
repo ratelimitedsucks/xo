@@ -23,8 +23,17 @@ switch are published in the [Windows Package Manager manifest](https://github.co
 
 ## Classic Explorer toolbar
 
-XO's Appearance page links to this optional setup. Windhawk's stable release installs mods through
-its own UI.
+On Windows 11 24H2 x64, select **Classic Explorer toolbar** under **Appearance → Desktop tools**.
+XO downloads and verifies the official Windhawk 2.0 beta installer when needed, installs **Classic
+Explorer navigation bar** 1.0.9 from Windhawk's catalog, selects **Classic navigation bar**, and
+restarts Explorer. The beta is optional and starts unselected. XO preserves existing Windhawk
+installations that lack the mod CLI and keeps the guide available for those users.
+
+The corresponding CLI option is `xo-cli --look install --only explorer-toolbar`. **Remove what XO
+installed** removes the toolbar mod installed by XO and leaves the Windhawk platform, which can
+also manage other mods.
+
+### Setup with stable Windhawk
 
 1. Set up the X-Lite look in **Appearance → Desktop tools**. Keep **Win11 Command Bar** selected
    in StartAllBack's Explorer settings.

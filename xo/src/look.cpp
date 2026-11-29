@@ -40,6 +40,11 @@ namespace xo::look
           "https://startisback.sfo3.cdn.digitaloceanspaces.com/StartAllBack_3.9.29_setup.exe",
           "f6ac577834e948c0145cb7bfe5744ae029106bb108d3df909097fda4f170e7b8", 2141440,
           "Official StartAllBack installer. Continued use after the trial requires a license. XO can configure an existing installation." },
+        { Comp::ExplorerToolbar, "explorer-toolbar", "Classic Explorer toolbar", "Windhawk's Classic Explorer navigation bar mod puts the command bar above the address bar and keeps tabs.",
+          "Windhawk 2.0 beta 1", "Ramen Software / m417z", "GPL-3.0", "https://windhawk.net/mods/explorer-frame-classic",
+          "https://github.com/ramensoftware/windhawk/releases/download/2.0.0-beta.1/windhawk_setup.exe",
+          "c1b437e0a4684966aafa19a61f74994d069f72d602df273d7ebf7b6bc0fce4f4", 18665000,
+          "Optional pre-release. Windhawk installs mod 1.0.9 from its own catalog." },
     };
 
     const Package& Pkg(Comp c) { return kPkgs[(int)c]; }
@@ -110,6 +115,33 @@ namespace xo::look
     {
         const wchar_t* uninstall = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\StartAllBack";
         return KeyExists(HKEY_LOCAL_MACHINE, uninstall) || KeyExists(HKEY_CURRENT_USER, uninstall);
+    }
+
+    static const std::wstring kWindhawkMod = L"SOFTWARE\\Windhawk\\Engine\\Mods\\explorer-frame-classic";
+    static const wchar_t* kWindhawkUninstall = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Windhawk";
+
+    static std::wstring WindhawkCli()
+    {
+        std::wstring dir = RegStr(HKEY_LOCAL_MACHINE, kWindhawkUninstall, L"InstallLocation");
+        if (dir.empty()) dir = ProgramFiles() + L"\\Windhawk";
+        const std::wstring cli = dir + L"\\windhawk-cli.exe";
+        return FileExists(cli) ? cli : std::wstring{};
+    }
+
+    static bool HasWindhawk()
+    {
+        return KeyExists(HKEY_LOCAL_MACHINE, kWindhawkUninstall) ||
+               KeyExists(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Windhawk") ||
+               FileExists(ProgramFiles() + L"\\Windhawk\\windhawk.exe");
+    }
+
+    static bool ToolbarConfigured()
+    {
+        DWORD disabled = 1, size = sizeof(disabled);
+        return RegGetValueW(HKEY_LOCAL_MACHINE, kWindhawkMod.c_str(), L"Disabled",
+                            RRF_RT_REG_DWORD | RRF_SUBKEY_WOW6464KEY, nullptr, &disabled, &size) == ERROR_SUCCESS &&
+               !disabled &&
+               RegStr(HKEY_LOCAL_MACHINE, kWindhawkMod + L"\\Settings", L"explorerStyle") == L"classicNavigationBar";
     }
 
     // The 22621.1992 Admin hive supplies the menu layout. The reference VM confirms the Explorer
@@ -268,6 +300,31 @@ namespace xo::look
             if (HasStartAllBack())
                 s.status = std::all_of(std::begin(kStartSettings), std::end(kStartSettings), StartSettingMatches)
                     ? Status::Configured : Status::Installed;
+            break;
+        }
+        case Comp::ExplorerToolbar:
+        {
+            SYSTEM_INFO system{};
+            GetNativeSystemInfo(&system);
+            if (Sys().build != 26100 || system.wProcessorArchitecture != PROCESSOR_ARCHITECTURE_AMD64)
+            {
+                s.status = Status::Unsupported;
+                s.detail = "tested on Windows 11 24H2 x64";
+            }
+            else if (ToolbarConfigured())
+                s.status = Status::Configured;
+            else if (KeyExists(HKEY_LOCAL_MACHINE, kWindhawkMod) && !s.byXO)
+            {
+                s.status = Status::Foreign;
+                s.detail = "manage the existing mod in Windhawk";
+            }
+            else if (!WindhawkCli().empty())
+                s.status = Status::Installed;
+            else if (HasWindhawk())
+            {
+                s.status = Status::Conflict;
+                s.detail = "installed Windhawk has no mod CLI";
+            }
             break;
         }
         default: break;
@@ -595,6 +652,47 @@ namespace xo::look
             L("StartAllBack configured from the X-Lite 22H2 reference");
             return true;
         }
+        case Comp::ExplorerToolbar:
+        {
+            std::wstring cli = WindhawkCli();
+            if (cli.empty())
+            {
+                if (HasWindhawk()) { err = "the installed Windhawk has no mod CLI"; return false; }
+                const RunResult setup = Run(file, L"/S /STANDARD", 900000);
+                cli = WindhawkCli();
+                if (setup.exitCode != 0 || cli.empty())
+                {
+                    err = setup.timedOut ? "Windhawk setup timed out" : Fmt("Windhawk setup failed (%lu)", setup.exitCode);
+                    return false;
+                }
+                L("Windhawk installed");
+            }
+
+            auto runMod = [&](const wchar_t* args) {
+                const RunResult result = Run(cli, args, 300000);
+                if (result.started && result.exitCode == 0) return true;
+                err = result.timedOut ? "Windhawk command timed out" : Trim(result.output).substr(0, 220);
+                if (err.empty()) err = Fmt("Windhawk command failed (%lu)", result.exitCode);
+                return false;
+            };
+            const bool existing = KeyExists(HKEY_LOCAL_MACHINE, kWindhawkMod);
+            if (existing && !ByXO(c))
+            {
+                err = "manage the existing Explorer toolbar mod in Windhawk";
+                return false;
+            }
+            if (!existing)
+            {
+                L("Installing Classic Explorer navigation bar 1.0.9");
+                if (!runMod(L"mod install explorer-frame-classic 1.0.9 --disabled")) return false;
+                SetByXO(c, true);
+            }
+            if (runMod(L"mod settings set explorer-frame-classic explorerStyle=classicNavigationBar") &&
+                runMod(L"mod enable explorer-frame-classic") && ToolbarConfigured())
+                return true;
+            if (err.empty()) err = "Windhawk did not report an enabled Classic navigation bar";
+            return false;
+        }
         default: return false;
         }
     }
@@ -653,6 +751,20 @@ namespace xo::look
             L("StartAllBack removed");
             return true;
         }
+        case Comp::ExplorerToolbar:
+        {
+            if (!KeyExists(HKEY_LOCAL_MACHINE, kWindhawkMod)) return true;
+            const std::wstring cli = WindhawkCli();
+            if (cli.empty()) { err = "Windhawk's mod CLI is missing"; return false; }
+            const RunResult removed = Run(cli, L"mod remove explorer-frame-classic --yes", 300000);
+            if (removed.exitCode != 0 || KeyExists(HKEY_LOCAL_MACHINE, kWindhawkMod))
+            {
+                err = removed.timedOut ? "Windhawk mod removal timed out" : Fmt("Windhawk mod removal failed (%lu)", removed.exitCode);
+                return false;
+            }
+            L("Classic Explorer navigation bar removed");
+            return true;
+        }
         default: return false;
         }
     }
@@ -692,7 +804,8 @@ namespace xo::look
             const CompState st = Detect((Comp)i);
             if (st.status == Status::Conflict || st.status == Status::Unsupported || st.status == Status::Foreign)
             {
-                res.perTool.push_back({ Pkg((Comp)i).name, std::string("skipped: ") + StatusLabel(st.status) + (st.detail.empty() ? "" : " (" + st.detail + ")") });
+                const char* prefix = (Comp)i == Comp::ExplorerToolbar ? "" : "skipped: ";
+                res.perTool.push_back({ Pkg((Comp)i).name, std::string(prefix) + StatusLabel(st.status) + (st.detail.empty() ? "" : " (" + st.detail + ")") });
                 continue;
             }
             if (!o.sandbox && (Comp)i == Comp::StartAllBack && Sys().otherAccount)
@@ -727,6 +840,7 @@ namespace xo::look
             const Package& p = Pkg(todo[i]);
             if (cancelled()) return res;
             if (!o.sandbox && todo[i] == Comp::StartAllBack && HasStartAllBack()) continue;
+            if (!o.sandbox && todo[i] == Comp::ExplorerToolbar && !WindhawkCli().empty()) continue;
             say(0.05f + 0.4f * (float)i / (float)todo.size(), Fmt("Downloading %s %s", p.name, p.version));
             if (o.sandbox) { Sleep(400); continue; }
             std::string url = p.url;
@@ -798,7 +912,7 @@ namespace xo::look
     {
         Result res;
         g_sandbox = o.sandbox;
-        bool needExplorer = false;
+        bool needExplorer = false, removedBlurMica = false;
         // reverse order of install
         for (int i = (int)Comp::Count - 1; i >= 0; i--)
         {
@@ -812,7 +926,8 @@ namespace xo::look
             if (o.sandbox) { Sleep(300); SandSet(c, 0); ok = true; }
             else ok = RemoveOne(c, o.log, err);
             if (ok) SetByXO(c, false);
-            needExplorer |= ok && c == Comp::BlurMica;
+            needExplorer |= ok && (c == Comp::BlurMica || c == Comp::ExplorerToolbar);
+            removedBlurMica |= ok && c == Comp::BlurMica;
             res.perTool.push_back({ Pkg(c).name, ok ? "removed" : err });
         }
         if (needExplorer && !o.sandbox)
@@ -820,8 +935,8 @@ namespace xo::look
             Engine e;
             e.Init();
             std::string err;
-            e.RestartExplorer(err);
-            DeleteBlurFiles(o.log);
+            if (!e.RestartExplorer(err)) res.perTool.emplace_back("Explorer restart", err);
+            if (removedBlurMica) DeleteBlurFiles(o.log);
         }
         res.ok = true;
         for (auto& t : res.perTool) if (t.second != "removed") res.ok = false;

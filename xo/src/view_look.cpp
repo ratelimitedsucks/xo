@@ -183,10 +183,12 @@ namespace views
             const look::CompState& s = g_app.lookState[i];
             const bool pickable = s.status == look::Status::NotInstalled || s.status == look::Status::Installed;
             std::string meta = std::string(p.version) + "  \xC2\xB7  " + p.license + "\n" + p.publisher;
-            std::string st = look::StatusLabel(s.status);
+            std::string st = component == look::Comp::ExplorerToolbar && s.status == look::Status::Installed
+                ? "Windhawk ready, toolbar needs setup" : look::StatusLabel(s.status);
             if (!s.detail.empty()) st += " (" + s.detail + ")";
             const bool wasPicked = g_app.lookPick[i];
-            card(i + 1, "DOWNLOADED", p.name, p.role, meta, st.c_str(), StatusColor(s.status), &g_app.lookPick[i], pickable);
+            const char* kicker = component == look::Comp::ExplorerToolbar ? "OPTIONAL · BETA" : "DOWNLOADED";
+            card(i + 1, kicker, p.name, p.role, meta, st.c_str(), StatusColor(s.status), &g_app.lookPick[i], pickable);
             if (!wasPicked && g_app.lookPick[i])
             {
                 if (component == look::Comp::StartAllBack)
@@ -322,7 +324,9 @@ namespace views
             Text(dl, FSemi, 13.0f, ImVec2(px + S(24), y), P.text, Fmt("%s %s", p.name, p.version).c_str());
             std::string host = p.url;
             host = host.substr(8, host.find('/', 8) - 8);
-            TextR(dl, FMono, 11.0f, ImVec2(px + pw, y + S(2)), P.faint, Fmt("%.1f MB from %s", p.size / 1048576.0, host.c_str()).c_str());
+            const bool haveWindhawk = p.comp == look::Comp::ExplorerToolbar && g_app.lookState[i].status == look::Status::Installed;
+            const std::string download = haveWindhawk ? "Uses installed Windhawk" : Fmt("%.1f MB from %s", p.size / 1048576.0, host.c_str());
+            TextR(dl, FMono, 11.0f, ImVec2(px + pw, y + S(2)), P.faint, download.c_str());
             TextClip(dl, FBody, 12.5f, ImVec2(px + S(24), y + S(19)), pw - S(24), P.mute, p.role);
             TextClip(dl, FBody, 11.5f, ImVec2(px + S(24), y + S(38)), pw - S(24), P.faint, (std::string(p.credit) + "  License: " + p.license).c_str());
             y += S(70);
