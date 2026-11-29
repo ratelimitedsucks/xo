@@ -61,8 +61,12 @@ plus `dist\xo-cli.exe` for scripts.
 
 ## Running it
 
-- Double-click `dist\XO.exe`. It opens **without a UAC prompt** (`asInvoker`) and scans read-only. To apply
-  system-wide changes, click **Restart as administrator**; your staged changes come along.
+- Double-click **dist\XO.exe**. The startup screen checks Windows System Restore. If a restore point
+  exists, XO opens the workspace. If none exists, XO attempts to create one. Windows may ask for
+  administrator approval. You can open XO if approval is declined or System Restore is unavailable.
+  XO uses the existing Windows System Protection configuration.
+- To apply system-wide tweaks, choose **Restart as administrator**. Staged changes come along.
+- **Settings → Restore points** controls the startup check and the pre-apply restore point.
 - `XO.exe --demo` runs a sandboxed demo of Windows 11 25H2 under `HKCU\Software\XO-Demo`. Every button
   works, and nothing on the system changes.
 
@@ -102,7 +106,7 @@ build.bat test     -> also runs the tests
   a window that is never shown: stage, review, apply, revert, undo, presets, filters, risk acknowledgement,
   themes, search. It runs against the sandboxed demo engine.
 - `XO.exe --shot <dir> [--scene name] [--size WxH] [--scale 1.25] [--theme n]` renders every screen off-screen
-  to PNG.
+  to PNG. Use `--scene startup` for a preview of the opening screen without a live restore-point operation.
 
 Neither test touches the real system, and neither shows a window or a UAC prompt.
 

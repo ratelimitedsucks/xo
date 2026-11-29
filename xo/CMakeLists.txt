@@ -65,6 +65,7 @@ add_executable(XO WIN32
     src/ui.cpp
     src/theme.cpp
     src/settings.cpp
+    src/startup.cpp
     src/state.cpp
     src/view_shell.cpp
     src/view_overview.cpp
@@ -78,7 +79,7 @@ add_executable(XO WIN32
     src/view_look.cpp
     res/app.rc)
 target_compile_options(XO PRIVATE ${XO_OPTS})
-target_link_libraries(XO PRIVATE xocore imgui d3d11 dxgi dwmapi windowscodecs gdi32)
+target_link_libraries(XO PRIVATE xocore imgui d3d11 dxgi dwmapi windowscodecs gdi32 wbemuuid)
 target_link_options(XO PRIVATE /MANIFEST:NO /OPT:REF /OPT:ICF)
 
 # ---- xo-cli.exe: console twin of the headless mode (synchronous, real stdout) -------

@@ -1165,12 +1165,10 @@ namespace xo
             ri.dwRestorePtType = MODIFY_SETTINGS;
             std::wstring d = W(description);
             wcsncpy_s(ri.szDescription, d.c_str(), _TRUNCATE);
-            if (!SRSetRestorePointW(&ri, &st)) return false;
+            if (!SRSetRestorePointW(&ri, &st) || st.nStatus != ERROR_SUCCESS) return false;
             ri.dwEventType = END_SYSTEM_CHANGE;
             ri.llSequenceNumber = st.llSequenceNumber;
-            STATEMGRSTATUS st2{};
-            SRSetRestorePointW(&ri, &st2);
-            return true;
+            return SRSetRestorePointW(&ri, &st) && st.nStatus == ERROR_SUCCESS;
         };
         STATEMGRSTATUS st{};
         bool ok = attempt(st);

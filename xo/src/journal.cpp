@@ -3,6 +3,7 @@
 #include "util.h"
 #include <windows.h>
 #include <algorithm>
+#include <cerrno>
 
 namespace xo
 {
@@ -86,9 +87,12 @@ namespace xo
         Close();
         EnsureDir(dir);
         std::wstring base = dir + L"\\" + W(NowFileStamp());
-        path_ = base + L".xoj";
-        for (int i = 2; FileExists(path_); i++) path_ = base + L"-" + std::to_wstring(i) + L".xoj";
-        f_ = _wfopen(path_.c_str(), L"wb");
+        for (int i = 1;; i++)
+        {
+            path_ = base + (i == 1 ? L"" : L"-" + std::to_wstring(i)) + L".xoj";
+            f_ = _wfopen(path_.c_str(), L"wbx");
+            if (f_ || errno != EEXIST) break;
+        }
         if (!f_) { path_.clear(); return false; }
         Line({ "XOJ", "1" });
         Line({ "STAMP", NowStamp() });
@@ -163,6 +167,7 @@ namespace xo
         {
             JournalSession s;
             s.file = dir + L"\\" + fd.cFileName;
+            s.created = (static_cast<uint64_t>(fd.ftCreationTime.dwHighDateTime) << 32) | fd.ftCreationTime.dwLowDateTime;
             std::vector<std::string> lines;
             if (!ReadLines(s.file, lines)) continue;
             for (const std::string& l : lines)
@@ -178,8 +183,15 @@ namespace xo
             out.push_back(s);
         } while (FindNextFileW(h, &fd));
         FindClose(h);
-        std::sort(out.begin(), out.end(), [](const JournalSession& a, const JournalSession& b) { return a.file > b.file; });
+        std::sort(out.begin(), out.end(), NewestFirst);
         return out;
+    }
+
+    bool Journal::NewestFirst(const JournalSession& a, const JournalSession& b)
+    {
+        if (a.stamp != b.stamp) return a.stamp > b.stamp;
+        if (a.created != b.created) return a.created > b.created;
+        return a.file > b.file;
     }
 
     bool Journal::Undo(const std::wstring& file, Engine& e, const LogFn& log, int& restored, int& failed, int& skipped)

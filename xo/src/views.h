@@ -2,6 +2,7 @@
 #pragma once
 #include "imgui.h"
 #include "state.h"
+#include "startup.h"
 #include <functional>
 #include <string>
 #include <vector>
@@ -11,6 +12,7 @@ class AppWindow;
 namespace views
 {
     void DrawFrame(AppWindow& w);                 // the whole window, every frame
+    void DrawStartup(AppWindow& w, xo::StartupState state, float elapsed, xo::Startup* startup);
 
     void Overview(ImVec2 a, ImVec2 b);
     void CategoryPage(ImVec2 a, ImVec2 b);

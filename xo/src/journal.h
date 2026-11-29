@@ -15,6 +15,7 @@ namespace xo
         std::wstring file;
         std::string  stamp;         // 2026-11-24 03:14:07
         std::string  title;         // "Applied 12 · reverted 2"
+        uint64_t     created = 0;   // file creation time resolves sessions recorded in the same second
         int          entries = 0;
         int          tweaks = 0;
         bool         undone = false;
@@ -44,6 +45,7 @@ namespace xo
         static std::wstring DefaultDir();                            // %ProgramData%\XO\Journal (elevated) or %APPDATA%\XO\Journal
         static std::vector<std::wstring> Dirs();                    // every place sessions can live (ProgramData, AppData)
         static std::vector<JournalSession> List(const std::wstring& dir);
+        static bool NewestFirst(const JournalSession& a, const JournalSession& b);
         // Undo a whole session, newest entry first. Returns counts; one-way entries are reported in `log`.
         static bool Undo(const std::wstring& file, Engine& engine, const LogFn& log, int& restored, int& failed, int& skipped);
 

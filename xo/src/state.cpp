@@ -592,7 +592,7 @@ namespace xo
             for (const std::wstring& d : Journal::Dirs())
                 if (_wcsicmp(d.c_str(), journalDir.c_str()) != 0)
                     for (auto& x : Journal::List(d)) sessions.push_back(x);
-        std::sort(sessions.begin(), sessions.end(), [](const JournalSession& a, const JournalSession& b) { return a.stamp > b.stamp; });
+        std::sort(sessions.begin(), sessions.end(), Journal::NewestFirst);
     }
 
     void App::Pump()

@@ -68,7 +68,7 @@ namespace views
         }
         if (g_ui.view == View::Category) args += L" --open " + W(std::to_string((int)g_ui.cat));
         if (g_ui.view == View::Debloat) args += L" --debloat";
-        if (!RelaunchElevated(args)) return false;   // the user said no at the UAC prompt
+        if (!RelaunchElevated(args + L" --resume-workspace")) return false;
         SaveSettings();
         if (AppWindow::Main()) AppWindow::Main()->Close();
         return true;
@@ -260,6 +260,71 @@ namespace views
     }
 
     // ------------------------------------------------------------------------------------------
+    void DrawStartup(AppWindow& w, StartupState state, float elapsed, Startup* startup)
+    {
+        ApplyTheme();
+        BeginFrame(w);
+        g_app.Pump();
+        const ImVec2 display = ImGui::GetIO().DisplaySize;
+        ImGui::SetNextWindowPos(ImVec2(0, 0));
+        ImGui::SetNextWindowSize(display);
+        ImGui::Begin("##startup", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                    ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoBackground);
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        dl->AddRectFilled(ImVec2(0, 0), display, P.bg);
+        w.titleH = S(50);
+        w.maxBtn = RECT{};
+        const ImVec2 close(display.x - S(54), S(9));
+        const ImVec2 closeSize(S(42), S(31));
+        NoDrag(close, ImVec2(close.x + closeSize.x, close.y + closeSize.y));
+        if (Button("##startup-close", close, closeSize, "", 0, startup != nullptr, GClose)) w.Close();
+
+        const float width = fminf(S(512), display.x - S(40));
+        const float x = floorf((display.x - width) * 0.5f);
+        const float y = floorf((display.y - S(252)) * 0.46f);
+        const float reveal = MotionEnabled() ? fminf(elapsed / 0.50f, 1.f) : 1.f;
+        const float lift = S(12) * (1 - reveal) * (1 - reveal);
+        const ImVec2 a(x, y + lift), b(x + width, y + lift + S(252));
+        dl->AddRectFilled(a, b, A(P.card, reveal), S(23));
+        dl->AddRect(a, b, A(P.line, reveal), S(23));
+        const float cap = S(38);
+        const ImVec2 mark(x + (width - cap * 2.22f) * .5f, a.y + S(34));
+        Logo(dl, mark, cap, A(P.accent, reveal), A(P.text, reveal));
+        const auto center = [&](int font, float size, float top, ImU32 color, const char* label) {
+            const float labelWidth = Measure(font, size, label).x;
+            TextClip(dl, font, size, ImVec2(x + fmaxf(S(16), (width - labelWidth) / 2), top),
+                     width - S(32), A(color, reveal), label);
+        };
+        center(FDispBold, 25, a.y + S(91), P.text, "XO Optimizer");
+        center(FBody, 14, a.y + S(137), P.dim, Startup::Message(state));
+        const ImVec2 track(x + S(38), a.y + S(179)), end(x + width - S(38), a.y + S(184));
+        if (state == StartupState::Checking || state == StartupState::Preparing || state == StartupState::AwaitingStart)
+            Indeterminate(dl, track, end, A(P.accent, reveal), A(P.line2, reveal));
+        else if (Startup::Finished(state))
+            Bar(dl, track, end, 1.f, A(P.accent, reveal), A(P.line2, reveal));
+
+        if (startup && state == StartupState::AwaitingStart && reveal >= 1.f)
+            startup->CheckAsAdmin();
+        if (startup && state == StartupState::NeedsAdmin)
+        {
+            const float adminW = ButtonW("Check as administrator", GShield) + S(10);
+            const float openW = ButtonW("Open XO");
+            const float left = x + (width - adminW - openW - S(8)) * .5f;
+            if (Button("##startup-admin", ImVec2(left, a.y + S(188)), ImVec2(adminW, S(36)),
+                       "Check as administrator", 1, true, GShield)) startup->CheckAsAdmin();
+            if (Button("##startup-skip", ImVec2(left + adminW + S(8), a.y + S(188)), ImVec2(openW, S(36)),
+                       "Open XO", 0)) startup->Skip();
+        }
+        else if (startup && state == StartupState::Checking && elapsed > 2.f)
+        {
+            const float bw = ButtonW("Open XO");
+            if (Button("##startup-skip", ImVec2(x + (width - bw) * .5f, a.y + S(199)),
+                       ImVec2(bw, S(32)), "Open XO", 0)) startup->Skip();
+        }
+        ImGui::End();
+        w.RequestFrames(2);
+    }
+
     void DrawFrame(AppWindow& w)
     {
         ApplyTheme();

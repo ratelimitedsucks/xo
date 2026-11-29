@@ -241,6 +241,14 @@ static void TestJournalEscaping()
     bool found = false;
     for (auto& x : sessions) if (x.file == j.File()) { found = true; Check(x.undone, "session is marked undone"); }
     Check(found, "journal lists the session");
+    JournalSession older, newer;
+    older.stamp = newer.stamp = "2026-11-29 00:00:00";
+    older.file = L"20261129-000000.xoj";
+    newer.file = L"20261129-000000-2.xoj";
+    older.created = 100;
+    newer.created = 200;
+    Check(Journal::NewestFirst(newer, older) && !Journal::NewestFirst(older, newer),
+          "same-second undo sessions use creation order");
     WipeSandbox(kKey);
 }
 

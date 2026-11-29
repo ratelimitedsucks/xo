@@ -120,7 +120,7 @@ namespace views
 
         // ---- behaviour -----------------------------------------------------------------------------
         y += Section(dl, x0, y, "SAFETY & BEHAVIOUR");
-        y += SwitchRow(dl, "##rp", x0, y, W, "Restore point before system changes", "Uses System Restore when it is on for drive C: (XO does not turn it on by itself).", &g_set.restorePoint);
+        y += SwitchRow(dl, "##rp", x0, y, W, "Restore points", "Checks at startup and creates a point before system changes when System Protection is enabled.", &g_set.restorePoint);
         y += SwitchRow(dl, "##ex", x0, y, W, "Restart Explorer when needed", "Taskbar, Start and Explorer changes show up without signing out.", &g_set.autoExplorer);
         y += SwitchRow(dl, "##paths", x0, y, W, "Show exact changes", "List every registry value, service and task in a tweak's details.", &g_set.showPaths);
         y += S(36);

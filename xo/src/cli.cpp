@@ -353,7 +353,7 @@ namespace cli
                 if (!sandbox)
                     for (const std::wstring& d : Journal::Dirs())
                         if (_wcsicmp(d.c_str(), jdir.c_str()) != 0) for (auto& x : Journal::List(d)) sessions.push_back(x);
-                std::sort(sessions.begin(), sessions.end(), [](const JournalSession& x, const JournalSession& y) { return x.stamp > y.stamp; });
+                std::sort(sessions.begin(), sessions.end(), Journal::NewestFirst);
                 file.clear();
                 for (auto& s : sessions) if (!s.undone) { file = s.file; break; }
                 if (file.empty()) { Out("no session to undo in " + U(jdir)); return 4; }

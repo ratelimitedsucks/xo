@@ -141,6 +141,13 @@ namespace
     void Scenes(Driver& d, const std::string& only)
     {
         auto want = [&](const char* n) { return only.empty() || only == "all" || only == n; };
+        if (want("startup"))
+        {
+            auto draw = d.w.onDraw;
+            d.w.onDraw = [&] { views::DrawStartup(d.w, StartupState::Checking, 1.f, nullptr); };
+            d.Shot("00-startup");
+            d.w.onDraw = std::move(draw);
+        }
         if (want("overview")) { ResetUi(); d.MouseAway(); d.Shot("01-overview"); }
         if (want("debloat")) { ResetUi(); g_ui.view = View::Debloat; d.Shot("debloat"); }
         if (want("category"))
@@ -466,6 +473,7 @@ namespace
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int showCmd)
 {
     std::vector<std::wstring> args = Args();
+    if (Has(args, L"--startup-restore")) return Startup::RunHelper();
     if (cli::IsCliInvocation(args)) return cli::Run(args, true);
 
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -515,7 +523,45 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int showCmd)
 
     AppWindow win;
     if (!win.Create(L"XO Optimizer", width, height, offscreen, forcedDpi)) { gfx::Shutdown(); return 1; }
-    win.onDraw = [&] { views::DrawFrame(win); };
+    const bool intro = !offscreen && !demo && !Has(args, L"--resume-workspace") && !Has(args, L"--bench-after");
+    const bool checkStartup = intro && g_set.restorePoint;
+    Startup startup(checkStartup);
+    const ULONGLONG started = GetTickCount64();
+    ULONGLONG finished = 0;
+    bool announced = false;
+    win.onDraw = [&] {
+        const ULONGLONG now = GetTickCount64();
+        const StartupState state = startup.State();
+        if (intro)
+        {
+            if (!finished && Startup::Finished(state)) finished = now;
+            const bool animate = ui::MotionEnabled();
+            if (!finished || (animate && (now - started < 840 || now - finished < 250)))
+            {
+                views::DrawStartup(win, state, (float)(now - started) / 1000.f, &startup);
+                return;
+            }
+            if (checkStartup && !announced)
+            {
+                const bool warning = state == StartupState::Unavailable || state == StartupState::Declined;
+                g_app.Log(warning ? LogLevel::Warn : LogLevel::Info,
+                          state == StartupState::Skipped ? "Startup restore-point check skipped." : Startup::Message(state));
+                announced = true;
+            }
+        }
+        views::DrawFrame(win);
+        if (intro && ui::MotionEnabled() && finished)
+        {
+            const ULONGLONG fadeStart = (std::max)(started + 840, finished + 250);
+            const float remaining = 1.f - (float)(now - fadeStart) / 180.f;
+            if (remaining > 0)
+            {
+                ImGui::GetForegroundDrawList()->AddRectFilled(ImVec2(0, 0), ImGui::GetIO().DisplaySize,
+                    ui::A(P.bg, 0.65f * remaining));
+                win.RequestFrames(2);
+            }
+        }
+    };
 
     g_app.Init(demo, win.hwnd);
     g_app.StartScan();
