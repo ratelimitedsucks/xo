@@ -8,7 +8,14 @@ which can render its blur and power flyout differently. The pinned installer has
 switch are published in the [Windows Package Manager manifest](https://github.com/microsoft/winget-pkgs/blob/master/manifests/s/StartIsBack/StartAllBack/3.9.29/StartIsBack.StartAllBack.installer.yaml).
 
 - Start opens directly to inline All Programs with small icons, glyph shortcuts, and no account portrait.
-- Explorer uses the Windows 11 command bar with a Mica header, classic search and context menus, and updated icons.
+- Explorer uses the Windows 11 command bar with a Mica header, classic context menus, and updated icons.
+  Explorer on stock Windows 11 24H2 keeps the address bar above the command bar with this StartAllBack
+  profile. X-Lite 22H2 shows the command bar first. The separate
+  [Classic Explorer navigation bar mod](https://windhawk.net/mods/explorer-frame-classic) is designed
+  to restore the earlier order. XO's setup uses StartAllBack and leaves mod installation to Windhawk.
+- The built-in Look preset includes **Enable X-Lite window effects** on Windows 11. It copies the
+  DWM override from Optimum 11 22H2, which restores rounded corners and acrylic in the stock QEMU
+  comparison. Restart Windows after applying it or undoing it in History.
 - A new install keeps the native taskbar. Existing StartAllBack installations keep their taskbar choice and
   ownership. Their profile changes are journaled like those for a new install.
 - The built-in Look tweaks open Explorer to This PC in Compact view, add the X-Lite desktop and Explorer

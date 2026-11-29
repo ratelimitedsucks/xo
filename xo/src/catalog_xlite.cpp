@@ -877,6 +877,14 @@ namespace xo
             .apply = { reg(CU, R"(SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize)", "EnableTransparency", 1) },
         });
         out.push_back({
+            .id = "xlite-dwm-effects", .name = "Enable X-Lite window effects",
+            .summary = "Restore rounded windows and translucent menus where the compositor suppresses them",
+            .details = "Applies the Desktop Window Manager override from X-Lite Optimum 11 22H2. In the reference QEMU setup it restores rounded corners and acrylic on StartAllBack menus. This is a system-wide Windows 11 setting and takes effect after restart.",
+            .cat = Category::Interface, .tier = Tier::Recommended, .src = Source::XLiteImage,
+            .presets = P_LOOK, .flags = F_REVERT_DELETES | F_REBOOT | F_WIN11, .minBuild = 22000,
+            .apply = { reg(LM, R"(SOFTWARE\Microsoft\Windows\Dwm)", "ForceEffectMode", 2) },
+        });
+        out.push_back({
             .id = "clock-sec", .name = "Show seconds in the clock",
             .summary = "Taskbar clock shows seconds",
             .details = "Sets ShowSecondsInSystemClock for the current user; it uses slightly more power. Set in the image's default and Admin user profiles.",

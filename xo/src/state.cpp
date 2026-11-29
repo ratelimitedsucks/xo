@@ -338,6 +338,7 @@ namespace xo
                 if (j.Open(journalDir, "X-Lite look tweaks"))
                 {
                     int applied = 0;
+                    bool restartWindows = false;
                     for (size_t i = 0; i < cat->size(); i++)
                     {
                         const Tweak& t = (*cat)[i];
@@ -355,11 +356,13 @@ namespace xo
                         applied += ok;
                         lookTweaksOk &= ok;
                         restartExplorer |= (t.flags & F_EXPLORER) != 0;
+                        restartWindows |= ok && (t.flags & F_REBOOT) != 0;
                         if (!ok) results.emplace_back(t.name, err);
                     }
                     j.Close();
                     e.BroadcastSettingsChange();
                     results.push_back({ "Look tweaks", Fmt("%d applied", applied) });
+                    if (restartWindows) results.emplace_back("Windows", "Restart to finish applying window effects");
                 }
                 else
                 {
