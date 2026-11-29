@@ -14,7 +14,7 @@ plus `dist\xo-cli.exe` for scripts.
 
 ## What it does
 
-- **189 tweaks** in 12 categories. Each entry shows the registry values, services, tasks or packages it
+- **192 tweaks** in 12 categories. Each entry shows the registry values, services, tasks or packages it
   changes, current values where available, and how to undo it. Build-specific tweaks are skipped in the GUI
   and CLI. On Windows 10, the X-Lite look preset can hide News and interests and the Cortana button.
 - **Switch-based staging**: flip switches, review, apply. Nothing changes until you confirm. Risky changes
