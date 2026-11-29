@@ -9,10 +9,8 @@ switch are published in the [Windows Package Manager manifest](https://github.co
 
 - Start opens directly to inline All Programs with small icons, glyph shortcuts, and no account portrait.
 - Explorer uses the Windows 11 command bar with a Mica header, classic context menus, and updated icons.
-  Explorer on stock Windows 11 24H2 keeps the address bar above the command bar with this StartAllBack
-  profile. X-Lite 22H2 shows the command bar first. The separate
-  [Classic Explorer navigation bar mod](https://windhawk.net/mods/explorer-frame-classic) is designed
-  to restore the earlier order. XO's setup uses StartAllBack and leaves mod installation to Windhawk.
+  The optional [Classic Explorer toolbar setup](#classic-explorer-toolbar) puts the command bar
+  above the address bar on stock Windows 11 24H2 while keeping tabs.
 - The built-in Look preset includes **Enable X-Lite window effects** on Windows 11. It copies the
   DWM override from Optimum 11 22H2, which restores rounded corners and acrylic in the stock QEMU
   comparison. Restart Windows after applying it or undoing it in History.
@@ -22,6 +20,23 @@ switch are published in the [Windows Package Manager manifest](https://github.co
   menu entries, and give classic Command Prompt its blue-on-dark palette.
 - Open-Shell remains available for Windows 10. ExplorerBlurMica is a separate optional Windows 11 tool.
   Choose a StartAllBack setup or the Open-Shell and ExplorerBlurMica setup.
+
+## Classic Explorer toolbar
+
+XO's Appearance page links to this optional setup. Windhawk's stable release installs mods through
+its own UI.
+
+1. Set up the X-Lite look in **Appearance → Desktop tools**. Keep **Win11 Command Bar** selected
+   in StartAllBack's Explorer settings.
+2. Install [stable Windhawk](https://github.com/ramensoftware/windhawk/releases/latest). In Windhawk,
+   open **Explore** and install [Classic Explorer navigation bar](https://windhawk.net/mods/explorer-frame-classic)
+   by m417z.
+3. Under the mod's **Settings**, keep **Explorer style** set to **Classic navigation bar**. Restart
+   Windows Explorer from Task Manager, then open a new Explorer window.
+
+Windhawk 1.7.3 and the mod 1.0.9 were tested with StartAllBack 3.9.29 on Windows 11 24H2 x64
+(26100.1742) in QEMU. To restore the stock toolbar order, disable the mod in Windhawk and restart
+Explorer.
 
 ## Historical 25H2 tool research
 

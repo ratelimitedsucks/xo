@@ -266,6 +266,15 @@ namespace views
             "StartAllBack and the built-in Look tweaks preserve Windows taskbar alignment. The Activity page can undo the registry changes.",
         };
         for (const char* t : notes) y += TextWrap(dl, FBody, 12.5f, ImVec2(x0, y), W, P.mute, t) + S(8);
+        if (Sys().build == 26100)
+        {
+            constexpr const char* label = "Classic Explorer toolbar guide";
+            if (Button("##classic-explorer-guide", ImVec2(x0, y), ImVec2(ButtonW(label, GView), S(36)), label, 0, true, GView))
+                ShellExecuteW(nullptr, L"open",
+                              L"https://github.com/ratelimitedsucks/xo/blob/master/xo/docs/LOOK-TOOLS.md#classic-explorer-toolbar",
+                              nullptr, nullptr, SW_SHOWNORMAL);
+            y += S(44);
+        }
         y += S(30);
         EndScroll(y - o.y);
     }
