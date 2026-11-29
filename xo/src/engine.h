@@ -101,6 +101,7 @@ namespace xo
         std::unique_ptr<Impl> impl_;
         std::unordered_set<std::string> pkgInstalled_, pkgProvisioned_;
         bool pkgOk_ = false;
+        bool pkgProvisionedOk_ = false;
         bool comInit_ = false;
     };
 }

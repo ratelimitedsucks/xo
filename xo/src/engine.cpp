@@ -651,6 +651,7 @@ namespace xo
         pkgInstalled_.clear();
         pkgProvisioned_.clear();
         pkgOk_ = false;
+        pkgProvisionedOk_ = false;
         if (opt_.sandbox)
         {
             HKEY k = nullptr;
@@ -681,7 +682,11 @@ namespace xo
             pkgOk_ = true;
             if (all)
             {
-                try { add(pm.FindProvisionedPackages(), pkgProvisioned_); }
+                try
+                {
+                    add(pm.FindProvisionedPackages(), pkgProvisioned_);
+                    pkgProvisionedOk_ = true;
+                }
                 catch (...) {}
             }
         }
@@ -772,6 +777,7 @@ namespace xo
             if (PkgMatch(pkgInstalled_, a.key)) { p.r = ProbeResult::Differs; p.current = "installed"; }
             else if (PkgMatch(pkgProvisioned_, a.key)) { p.r = ProbeResult::Differs; p.current = "provisioned"; }
             else if (!opt_.sandbox && !Sys().elevated) p.current = "not installed for you (other users need administrator to check)";
+            else if (!opt_.sandbox && !pkgProvisionedOk_) { p.current = "could not check provisioned apps"; p.error = true; }
             else { p.r = ProbeResult::Absent; p.current = "not installed"; }
             return p;
         case Op::Cmd:
@@ -987,6 +993,11 @@ namespace xo
                 }
                 return true;
             }
+            if (pkgOk_ && pkgProvisionedOk_ && !PkgMatch(pkgInstalled_, a.key) && !PkgMatch(pkgProvisioned_, a.key))
+            {
+                if (log) log("    (" + a.key + " is not installed or provisioned; skipped)");
+                return true;
+            }
             if (j) j->Package(a.key);
             std::string n = a.key;
             // Force mode: close the package's own running instances first (a running app is the usual
@@ -1010,6 +1021,7 @@ namespace xo
             RunResult r = RunPowerShell(script, 300000, cancel);
             if (!r.started) { err = "could not start PowerShell"; return false; }
             if (r.cancelled) { err = "cancelled"; return false; }
+            if (r.timedOut) { err = "removing " + n + " timed out"; return false; }
             if (r.exitCode != 0) { err = "remove " + n + ": " + Clip(Trim(r.output), 300); return false; }
             return true;
         }

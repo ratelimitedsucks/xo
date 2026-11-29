@@ -217,6 +217,8 @@ namespace xo
                 LogMsg(LogLevel::Step, std::string(apply ? "Apply  " : "Revert ") + t.name);
                 j.BeginTweak(t.id, apply);
                 std::vector<Action> acts = apply ? t.apply : Engine::RevertActions(t);
+                const bool appx = std::any_of(acts.begin(), acts.end(), [](const Action& a) { return a.op == Op::AppxRemove; });
+                if (appx && !appxChanged) e.RefreshPackages();
                 bool ok = true;
                 bool hardFail = false;       // a real failure, as opposed to a change Windows itself refused
                 std::string firstErr, firstBlock;
@@ -234,7 +236,7 @@ namespace xo
                     }
                 }
                 if (demo) SimulateCommandEffects(e, t, apply);
-                for (const Action& a : acts) if (a.op == Op::AppxRemove) { e.RefreshPackages(); appxChanged = true; break; }
+                if (appx) { e.RefreshPackages(); appxChanged = true; }
                 Event st; st.type = Event::StateE; st.idx = it.first;
                 st.st = e.Detect(t, &st.probes);
                 st.text = ok ? std::string() : (hardFail ? firstErr : firstBlock);

@@ -58,6 +58,10 @@ target_compile_options(xocore PRIVATE ${XO_OPTS})
 target_link_libraries(xocore PUBLIC ${XO_SYSLIBS})
 
 # ---- XO.exe -----------------------------------------------------------------
+set_property(SOURCE res/app.rc APPEND PROPERTY OBJECT_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/res/preview-xlite-start.png"
+    "${CMAKE_CURRENT_SOURCE_DIR}/res/preview-xlite-explorer.png"
+    "${CMAKE_CURRENT_SOURCE_DIR}/res/preview-xlite-context.png")
 add_executable(XO WIN32
     src/main.cpp
     src/gfx.cpp

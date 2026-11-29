@@ -509,14 +509,14 @@ namespace ui
         return pressed;
     }
 
-    bool Segmented(const char* id, ImVec2 pos, float w, float h, int* v, const char* const* labels, int n)
+    bool Segmented(const char* id, ImVec2 pos, float w, float h, int* v, const char* const* labels, int n, float rounding)
     {
         ImGui::PushID(id);
         ImDrawList* dl = ImGui::GetWindowDrawList();
         const float pad = S(3);
         const float segW = (w - pad * 2) / (float)n;
-        dl->AddRectFilled(pos, ImVec2(pos.x + w, pos.y + h), A(P.text, 0.035f), S(4));
-        dl->AddRect(pos, ImVec2(pos.x + w, pos.y + h), P.line, S(4), 1.0f);
+        dl->AddRectFilled(pos, ImVec2(pos.x + w, pos.y + h), A(P.text, 0.035f), S(rounding));
+        dl->AddRect(pos, ImVec2(pos.x + w, pos.y + h), P.line, S(rounding), 1.0f);
         const float ax = Anim(ImGui::GetID("##sel"), (float)*v, 24.0f);
         const ImVec2 pa(pos.x + pad + ax * segW, pos.y + pad), pb(pa.x + segW, pos.y + h - pad);
         dl->AddRectFilled(pa, pb, Mix(P.card, P.accent, .20f), S(8));

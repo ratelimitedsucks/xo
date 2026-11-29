@@ -79,7 +79,7 @@ namespace ui
     float  PillW(const char* label);
     bool   Pill(const char* id, ImVec2 pos, const char* label, bool on, int count = -1);
     bool   Checkbox(const char* id, ImVec2 pos, bool* v, const char* label);
-    bool   Segmented(const char* id, ImVec2 pos, float w, float h, int* v, const char* const* labels, int n);
+    bool   Segmented(const char* id, ImVec2 pos, float w, float h, int* v, const char* const* labels, int n, float rounding = 4.0f);
     bool   SearchBox(const char* id, ImVec2 pos, float w, float h, char* buf, size_t n, const char* hint, bool focus = false);
     float  TagW(const char* label, ImWchar glyph = 0);
     float  TagHeight();

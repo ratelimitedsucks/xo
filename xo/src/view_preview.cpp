@@ -216,12 +216,12 @@ namespace views
                        "View a capture of your display, your selected wallpaper, or screenshots from the X-Lite reference VM.", W) + S(20);
         static const char* modes[] = { "Current desktop", "Proposed changes" };
         int mode = g_ui.previewAfter ? 1 : 0;
-        if (Segmented("##pmode", ImVec2(x0, y), fminf(W, S(380)), S(42), &mode, modes, 2)) g_ui.previewAfter = mode == 1;
+        if (Segmented("##pmode", ImVec2(x0, y), fminf(W, S(380)), S(42), &mode, modes, 2, 11)) g_ui.previewAfter = mode == 1;
         y += S(58);
         if (g_ui.previewAfter)
         {
             static const char* surfaces[] = { "Wallpaper", "Start", "Explorer", "Right-click" };
-            Segmented("##preview-surface", ImVec2(x0, y), fminf(W, S(440)), S(36), &g_ui.previewSurface, surfaces, 4);
+            Segmented("##preview-surface", ImVec2(x0, y), fminf(W, S(440)), S(36), &g_ui.previewSurface, surfaces, 4, 11);
         }
         else if (AppWindow* win = AppWindow::Main(); win && !win->offscreen)
         {
@@ -275,30 +275,32 @@ namespace views
         const float panelW = sideBySide ? S(254) : W;
         const float canvasW = sideBySide ? W - panelW - gap : W;
         const float heading = S(47);
+        const float inset = S(14), imageRadius = S(9), panelRadius = S(14);
         const Texture& image = *PreviewImage(d, g_ui.previewAfter);
         const float aspect = image ? (float)image.w / image.h : 16.0f / 9.0f;
-        const float availableH = fmaxf(S(172), b.y - (a.y + (y - o.y) + heading) - S(18));
-        const float screenW = fminf(canvasW, availableH * aspect);
+        const float availableH = fmaxf(S(172), b.y - (a.y + (y - o.y) + heading) - S(18) - inset);
+        const float screenW = fminf(fmaxf(0.0f, canvasW - inset * 2), availableH * aspect);
         const float offset = (canvasW - screenW) * .5f;
         const ImVec2 imageTop(x0 + offset, y + heading), imageBottom(imageTop.x + screenW, y + heading + screenW / aspect);
-        const ImVec2 frameEnd(x0 + canvasW, imageBottom.y);
+        const ImVec2 frameEnd(x0 + canvasW, imageBottom.y + inset);
         const bool showReference = g_ui.previewAfter && g_ui.previewSurface != 0;
         const char* imageTitle = showReference ? "X-Lite 22H2 reference VM" : g_ui.previewAfter ? "Wallpaper preview" :
                                  desktopCapture ? "Captured display" : "Current wallpaper";
-        dl->AddRectFilled(ImVec2(x0, y), frameEnd, P.card, S(14));
+        dl->AddRectFilled(ImVec2(x0, y), frameEnd, P.card, panelRadius);
         Text(dl, FSemi, 15, ImVec2(x0 + S(16), y + S(14)), P.text, imageTitle);
-        if (image) dl->AddImage(image.Ref(), imageTop, imageBottom);
+        if (image)
+            dl->AddImageRounded(image.Ref(), imageTop, imageBottom, ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, imageRadius);
         else
         {
             const COLORREF color = GetSysColor(COLOR_BACKGROUND);
-            dl->AddRectFilled(imageTop, imageBottom, IM_COL32(GetRValue(color), GetGValue(color), GetBValue(color), 255));
+            dl->AddRectFilled(imageTop, imageBottom, IM_COL32(GetRValue(color), GetGValue(color), GetBValue(color), 255), imageRadius);
             Text(dl, FSemi, 15, ImVec2(imageTop.x + S(18), imageTop.y + S(18)), IM_COL32_WHITE,
                  showReference ? "Reference screenshot unavailable" : "No wallpaper image available");
         }
-        dl->AddRect(ImVec2(x0, y), frameEnd, P.line2, S(12));
+        dl->AddRect(ImVec2(x0, y), frameEnd, P.line2, panelRadius);
 
         const float panelX = sideBySide ? frameEnd.x + gap : x0;
-        const float panelY = sideBySide ? y : imageBottom.y + gap;
+        const float panelY = sideBySide ? y : frameEnd.y + gap;
         const float px = panelX + S(17), textW = panelW - S(50);
         float panelH = S(61);
         if (diff.empty())
@@ -322,7 +324,7 @@ namespace views
                 itemY += TextWrap(dl, FBody, 13.5f, ImVec2(px + S(16), itemY), textW, P.dim, item.c_str()) + S(11);
             }
         }
-        y = fmaxf(imageBottom.y, panelY + panelH) + S(20);
+        y = fmaxf(frameEnd.y, panelY + panelH) + S(20);
         const char* note = g_ui.previewAfter
             ? (showReference ? "Captured in the X-Lite VM. Your installed Windows build and shell tools determine the applied look."
                              : "Windows renders the Start menu, Explorer and right-click menus after you apply changes.")
