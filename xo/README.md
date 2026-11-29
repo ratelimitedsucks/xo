@@ -41,6 +41,7 @@ plus `dist\xo-cli.exe` for scripts.
   without vsync, with 1 ms timer resolution and three frames in flight, like a game. It calibrates to about 6 ms
   per frame on the GPU it runs on, and "Test after" reuses the "Test before" load, so the two are comparable.
   It reports average FPS, 1% and 0.1% lows, frame-time variation and stutters per minute.
+  Windows software rendering uses a lighter scene. Frame-rate comparisons require the same scene and load.
 - **X-Lite look, one click**. In **Appearance → Desktop tools**, Windows 11 defaults to StartAllBack
   for the inline All Programs menu, Mica Explorer header and classic right-click menus from the
   22H2 reference VM. XO installs the official trial or configures the existing installation.

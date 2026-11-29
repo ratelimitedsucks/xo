@@ -19,7 +19,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cwchar>
 #include <map>
+#include <string_view>
 
 #pragma comment(lib, "pdh.lib")
 #pragma comment(lib, "ws2_32.lib")
@@ -544,7 +546,7 @@ static const uint idx[36] = { 0,2,1,0,3,2, 4,5,6,4,6,7, 0,1,5,0,5,4, 3,7,6,3,6,2
 static const float3 normals[6] = { float3(0,0,-1), float3(0,0,1), float3(0,-1,0), float3(0,1,0), float3(-1,0,0), float3(1,0,0) };
 VSO vs(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 {
-    const uint side = 320;
+    const uint side = XO_GRID_SIDE;
     float x = (float)(iid % side) - side * 0.5;
     float z = (float)(iid / side) - side * 0.5;
     float y = sin(t * 1.3 + x * 0.21) * cos(t * 0.9 + z * 0.17) * 3.0;
@@ -603,28 +605,52 @@ float4 ps(VSO i) : SV_Target
 
         template <class T> void Rel(T*& p) { if (p) { p->Release(); p = nullptr; } }
 
-        bool FrameRun(const Options& o, int run, Acc& acc, std::vector<float>& frameTimes, std::string& note, int& load)
+        bool SoftwareAdapter(ID3D11Device* dev)
+        {
+            IDXGIDevice* dxgi = nullptr;
+            IDXGIAdapter* adapter = nullptr;
+            IDXGIAdapter1* adapter1 = nullptr;
+            DXGI_ADAPTER_DESC1 desc{};
+            const bool found = SUCCEEDED(dev->QueryInterface(IID_PPV_ARGS(&dxgi))) &&
+                               SUCCEEDED(dxgi->GetAdapter(&adapter)) &&
+                               SUCCEEDED(adapter->QueryInterface(IID_PPV_ARGS(&adapter1))) &&
+                               SUCCEEDED(adapter1->GetDesc1(&desc));
+            Rel(adapter1); Rel(adapter); Rel(dxgi);
+            // Windows can expose WARP as the primary display adapter without the software flag.
+            return found && ((desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) ||
+                             (desc.VendorId == 0x1414 && desc.DeviceId == 0x008c) ||
+                             std::wcscmp(desc.Description, L"Microsoft Basic Display Adapter") == 0 ||
+                             std::wcscmp(desc.Description, L"Microsoft Basic Render Driver") == 0);
+        }
+
+        bool FrameRun(const Options& o, int run, Acc& acc, Snapshot& snapshot, std::string& note, int& load)
         {
             ID3D11Device* dev = nullptr; ID3D11DeviceContext* ctx = nullptr;
             D3D_FEATURE_LEVEL fl;
             const D3D_FEATURE_LEVEL want[] = { D3D_FEATURE_LEVEL_11_0 };
-            bool warp = false;
-            if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, want, 1, D3D11_SDK_VERSION, &dev, &fl, &ctx)))
+            const HRESULT hardware = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, want, 1, D3D11_SDK_VERSION, &dev, &fl, &ctx);
+            const bool software = FAILED(hardware) || SoftwareAdapter(dev);
+            if (software)
             {
+                Rel(ctx); Rel(dev);
+                // Request the render-only WARP device for this off-screen workload.
                 if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, want, 1, D3D11_SDK_VERSION, &dev, &fl, &ctx)))
                 { note = "Direct3D 11 is not available"; return false; }
-                warp = true;
             }
+            const UINT side = software ? 20 : 320;
+            const std::string sideText = std::to_string(side);
+            const D3D_SHADER_MACRO defines[] = { { "XO_GRID_SIDE", sideText.c_str() }, { nullptr, nullptr } };
             ID3DBlob *vsb = nullptr, *psb = nullptr, *err = nullptr;
-            bool ok = SUCCEEDED(D3DCompile(kShader, strlen(kShader), "xo", nullptr, nullptr, "vs", "vs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &vsb, &err)) &&
-                      SUCCEEDED(D3DCompile(kShader, strlen(kShader), "xo", nullptr, nullptr, "ps", "ps_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &psb, &err));
+            bool ok = SUCCEEDED(D3DCompile(kShader, strlen(kShader), "xo", defines, nullptr, "vs", "vs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &vsb, &err)) &&
+                      SUCCEEDED(D3DCompile(kShader, strlen(kShader), "xo", defines, nullptr, "ps", "ps_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &psb, &err));
             if (!ok) { note = "shader compile failed"; Rel(err); Rel(vsb); Rel(psb); Rel(ctx); Rel(dev); return false; }
             ID3D11VertexShader* vsh = nullptr; ID3D11PixelShader* psh = nullptr;
             dev->CreateVertexShader(vsb->GetBufferPointer(), vsb->GetBufferSize(), nullptr, &vsh);
             dev->CreatePixelShader(psb->GetBufferPointer(), psb->GetBufferSize(), nullptr, &psh);
             Rel(vsb); Rel(psb); Rel(err);
 
-            const UINT W = 1600, H = 900;
+            // WARP renders on the CPU. Keep its workload fixed and separately identified from the GPU scene.
+            const UINT W = software ? 320 : 1600, H = software ? 180 : 900;
             D3D11_TEXTURE2D_DESC td{};
             td.Width = W; td.Height = H; td.MipLevels = 1; td.ArraySize = 1; td.SampleDesc.Count = 1; td.Usage = D3D11_USAGE_DEFAULT;
             td.Format = DXGI_FORMAT_R8G8B8A8_UNORM; td.BindFlags = D3D11_BIND_RENDER_TARGET;
@@ -656,7 +682,7 @@ float4 ps(VSO i) : SV_Target
             uint64_t frameNo = 0;
 
             // CPU side "game update": particles integrated every frame (~2-4 ms of work on one core)
-            std::vector<float> px(120000), pv(120000);
+            std::vector<float> px(software ? 1600 : 120000), pv(px.size());
             for (size_t i = 0; i < px.size(); i++) { px[i] = (float)(i % 997); pv[i] = (float)((i * 7919) % 101) * 0.01f; }
             volatile float sink = 0;
 
@@ -666,9 +692,13 @@ float4 ps(VSO i) : SV_Target
             QueryPerformanceFrequency(&f);
             QueryPerformanceCounter(&t0);
             prev = t0;
+            // WARP can compile its native shaders on the first draw. Wait for that draw before starting the clock.
+            bool priming = software;
+            if (priming && o.progress) o.progress(-1.0f, "Preparing the software renderer", 0);
             // Calibration: during warm-up, scale the per-pixel work so a frame takes ~6 ms on this GPU
             // (a typical game's 160 fps). Fixed thereafter; "after" reuses the "before" level.
-            int curLoad = load > 0 ? load : 40;
+            const int minLoad = software ? 1 : 4, maxLoad = software ? 256 : 4000;
+            int curLoad = load > 0 ? std::clamp(load, minLoad, maxLoad) : software ? 4 : 40;
             const bool calibrate = load <= 0;
             double calStart = 0; int calFrames = 0; int calRounds = 0;
             const double warm = calibrate ? 3.5 : 2.0, measure = std::max(4, o.frameSeconds);
@@ -678,7 +708,7 @@ float4 ps(VSO i) : SV_Target
             for (;;)
             {
                 QueryPerformanceCounter(&now);
-                const double el = (double)(now.QuadPart - t0.QuadPart) / (double)f.QuadPart;
+                const double el = priming ? 0.0 : (double)(now.QuadPart - t0.QuadPart) / (double)f.QuadPart;
                 if (el > warm + measure || Cancelled(o)) break;
                 const float t = (float)el;
                 // ~1-3 ms of game-like main-thread work
@@ -690,7 +720,8 @@ float4 ps(VSO i) : SV_Target
                     accum += sqrtf(fabsf(px[i])) * sinf(px[i] * 0.001f);
                 }
                 sink = sink + accum;
-                const Mat view = LookAt(sinf(t * 0.2f) * 140.0f, 60.0f, cosf(t * 0.2f) * 140.0f, 0, 0, 0);
+                const float radius = software ? 11.0f : 140.0f;
+                const Mat view = LookAt(sinf(t * 0.2f) * radius, software ? 8.0f : 60.0f, cosf(t * 0.2f) * radius, 0, 0, 0);
                 const Mat vpm = Mul(view, proj);
                 D3D11_MAPPED_SUBRESOURCE map{};
                 if (SUCCEEDED(ctx->Map(cb, 0, D3D11_MAP_WRITE_DISCARD, 0, &map)))
@@ -713,13 +744,31 @@ float4 ps(VSO i) : SV_Target
                 ctx->PSSetShader(psh, nullptr, 0);
                 ctx->VSSetConstantBuffers(0, 1, &cb);
                 ctx->PSSetConstantBuffers(0, 1, &cb);
-                ctx->DrawInstanced(36, 320 * 320, 0, 0);
+                ctx->DrawInstanced(36, side * side, 0, 0);
                 ctx->End(qs[frameNo % 3]);
                 ctx->Flush();
-                if (frameNo >= 2)
+                if (priming || frameNo >= 2)
                 {
-                    ID3D11Query* wait = qs[(frameNo - 2) % 3];
-                    while (ctx->GetData(wait, nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_FALSE) YieldProcessor();
+                    ID3D11Query* wait = priming ? qs[0] : qs[(frameNo - 2) % 3];
+                    const ULONGLONG deadline = GetTickCount64() + (priming ? 60000 : 3000);
+                    HRESULT status;
+                    while ((status = ctx->GetData(wait, nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH)) == S_FALSE)
+                    {
+                        if (Cancelled(o) || GetTickCount64() >= deadline) break;
+                        if (software) Sleep(1); else YieldProcessor();
+                    }
+                    if (status != S_OK)
+                    {
+                        note = Cancelled(o) ? "cancelled" : status == S_FALSE ? "renderer did not finish a frame in time" : "frame rendering failed";
+                        break;
+                    }
+                }
+                if (priming)
+                {
+                    priming = false;
+                    QueryPerformanceCounter(&t0);
+                    prev = t0;
+                    continue;
                 }
                 frameNo++;
                 QueryPerformanceCounter(&now);
@@ -733,7 +782,7 @@ float4 ps(VSO i) : SV_Target
                     {
                         const double avg = (el - calStart) * 1000.0 / calFrames;
                         const double scale = std::clamp(6.0 / std::max(avg, 0.05), 0.25, 8.0);
-                        curLoad = std::clamp((int)(curLoad * scale), 4, 4000);
+                        curLoad = std::clamp((int)(curLoad * scale), minLoad, maxLoad);
                         calFrames = 0; calRounds++;
                     }
                 }
@@ -742,14 +791,19 @@ float4 ps(VSO i) : SV_Target
                     ft.push_back(ms);
                     shown = shown * 0.9f + (1000.0f / std::max(ms, 0.01f)) * 0.1f;
                     if (o.progress && (ft.size() % 20) == 0)
-                        o.progress(-1.0f, Fmt("FPS stress test (run %d, %.0f s left)%s", run + 1, warm + measure - el, warp ? " - software renderer" : ""), shown);
+                        o.progress(-1.0f, Fmt("FPS stress test (run %d, %.0f s left)%s", run + 1, warm + measure - el, software ? " - software renderer" : ""), shown);
                 }
             }
             timeEndPeriod(1);
             for (auto& qq : qs) Rel(qq);
             Rel(cb); Rel(dsv); Rel(ds); Rel(rtv); Rel(rt); Rel(vsh); Rel(psh); Rel(ctx); Rel(dev);
             (void)sink;
-            if (Cancelled(o) || ft.size() < 30) return false;
+            if (Cancelled(o) || !note.empty()) return false;
+            if (ft.size() < 30)
+            {
+                note = Fmt("only %zu of 30 required frames completed", ft.size());
+                return false;
+            }
 
             std::vector<float> s = ft;
             std::sort(s.begin(), s.end());
@@ -783,8 +837,9 @@ float4 ps(VSO i) : SV_Target
             acc.Add("fps_low01", 1000.0 / pct(0.999));
             acc.Add("frame_jitter", sqrt(var / ft.size()));
             acc.Add("stutters", stutters * 60.0 / (total / 1000.0));
-            if (warp) note = "software renderer (no GPU driver)";
-            frameTimes = ft;
+            if (software) note = "software renderer (reduced workload)";
+            snapshot.frameProfile = software ? FrameProfile::Software : FrameProfile::Standard;
+            snapshot.frameTimes = std::move(ft);
             load = curLoad;
             return true;
         }
@@ -839,7 +894,7 @@ float4 ps(VSO i) : SV_Target
             {
                 if (o.progress) o.progress((float)(runs + r) / (float)(runs * 2), Fmt("FPS stress test (run %d of %d)", r + 1, runs), 0);
                 std::string note;
-                if (!FrameRun(o, r, acc, s.frameTimes, note, load))
+                if (!FrameRun(o, r, acc, s, note, load))
                 {
                     if (Cancelled(o)) return s;
                     for (const char* id : { "fps_avg", "fps_low1", "fps_low01", "frame_jitter", "stutters" }) acc.Note(id, note);
@@ -865,11 +920,12 @@ float4 ps(VSO i) : SV_Target
         for (int r = 0; r < runs; r++)
         {
             std::string note;
-            if (!FrameRun(o, r, acc, s.frameTimes, note, load))
+            if (!FrameRun(o, r, acc, s, note, load))
             {
                 for (const char* id : { "fps_avg", "fps_low1", "fps_low01", "frame_jitter", "stutters" }) acc.Note(id, note.empty() ? "cancelled" : note);
                 break;
             }
+            if (!note.empty()) for (const char* id : { "fps_avg", "fps_low1", "fps_low01" }) acc.Note(id, note);
             if (o.progress) o.progress((float)(r + 1) / (float)runs, "FPS stress test", 0);
         }
         s.gpuLoad = load;
@@ -895,6 +951,8 @@ float4 ps(VSO i) : SV_Target
                  s.build, s.elevated ? 1 : 0, s.runs, s.idleSeconds, s.settled ? 1 : 0);
         t += "applied\t" + clean(s.appliedTweaks) + "\n";
         t += Fmt("load\t%d\n", s.gpuLoad);
+        if (s.frameProfile == FrameProfile::Software) t += "frame_profile\tsoftware\n";
+        if (s.frameProfile == FrameProfile::LegacySoftware) t += "frame_profile\tlegacy-software\n";
         for (const Metric& m : s.metrics)
             t += Fmt("M\t%s\t%d\t%.6g\t%.6g\t", m.id.c_str(), m.available ? 1 : 0, m.value, m.spread) + clean(m.note) + "\n";
         if (!s.frameTimes.empty())
@@ -934,6 +992,8 @@ float4 ps(VSO i) : SV_Target
             else if (k == "settled") s.settled = v(1) == "1";
             else if (k == "applied") s.appliedTweaks = v(1);
             else if (k == "load") s.gpuLoad = atoi(v(1).c_str());
+            else if (k == "frame_profile" && v(1) == "software") s.frameProfile = FrameProfile::Software;
+            else if (k == "frame_profile" && v(1) == "legacy-software") s.frameProfile = FrameProfile::LegacySoftware;
             else if (k == "M" && f.size() >= 5)
             {
                 Metric m;
@@ -942,6 +1002,9 @@ float4 ps(VSO i) : SV_Target
             }
             else if (k == "F") for (size_t i = 1; i < f.size(); i++) s.frameTimes.push_back((float)atof(f[i].c_str()));
         }
+        const Metric* fps = s.Find("fps_avg");
+        if (s.frameProfile == FrameProfile::Standard && fps && fps->note == "software renderer (no GPU driver)")
+            s.frameProfile = FrameProfile::LegacySoftware;
         return magic;
     }
 
@@ -985,6 +1048,12 @@ float4 ps(VSO i) : SV_Target
             if (!r.before || !r.after || !r.before->available || !r.after->available)
             {
                 if (r.before || r.after) rows.push_back(r);
+                continue;
+            }
+            if (std::string_view(d.group) == "Frame rate" &&
+                (a.frameProfile != b.frameProfile || a.gpuLoad != b.gpuLoad))
+            {
+                rows.push_back(r);
                 continue;
             }
             r.delta = r.after->value - r.before->value;

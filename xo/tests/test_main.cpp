@@ -296,11 +296,23 @@ static void TestBench()
     // storage round trip
     bench::SetDir(AppDataDir() + L"\\TestBench");
     a.kind = "before"; a.stamp = "2026-11-24 01:02:03"; a.os = "Test OS"; a.gpuLoad = 321; a.frameTimes = { 5.0f, 6.0f, 7.5f };
+    a.frameProfile = bench::FrameProfile::Software;
     Check(bench::Save(a, bench::PathFor("t")), "snapshot saves");
     bench::Snapshot c;
     Check(bench::Load(bench::PathFor("t"), c) && c.metrics.size() == a.metrics.size() && c.gpuLoad == 321 && c.frameTimes.size() == 3 &&
+          c.frameProfile == bench::FrameProfile::Software &&
           c.Find("processes") && fabs(c.Find("processes")->value - 200) < 1e-6, "snapshot loads back identically");
     Check(bench::DiffJson(a, b).find("\"verdict\": \"better\"") != std::string::npos, "diff JSON lists verdicts");
+    b.gpuLoad = a.gpuLoad;
+    rows = bench::Diff(a, b);
+    Check(verdict("fps_avg") == bench::Verdict::Unavailable && verdict("processes") == bench::Verdict::Better,
+          "different renderer profiles only suppress frame comparisons");
+    b.frameProfile = a.frameProfile;
+    rows = bench::Diff(a, b);
+    Check(verdict("fps_avg") == bench::Verdict::Worse, "matching renderer profile and load allow frame comparisons");
+    b.gpuLoad++;
+    rows = bench::Diff(a, b);
+    Check(verdict("fps_avg") == bench::Verdict::Unavailable, "different frame loads suppress frame comparisons");
     // real capture, short (reads counters only)
     bench::Options o; o.idleSeconds = 5; o.runs = 1; o.frameSeconds = 4; o.waitForIdle = false;
     const ULONGLONG t0 = GetTickCount64();

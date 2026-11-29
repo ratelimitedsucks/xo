@@ -35,6 +35,8 @@ namespace xo::bench
     const std::vector<MetricDef>& Defs();
     const MetricDef* Def(const std::string& id);
 
+    enum class FrameProfile { Standard, Software, LegacySoftware };
+
     struct Snapshot
     {
         std::string  kind;      // "before", "after", "fps"
@@ -49,6 +51,7 @@ namespace xo::bench
         std::vector<Metric> metrics;
         std::vector<float>  frameTimes; // ms, last FPS run (for the graph)
         int                 gpuLoad = 0;    // frame-test load level used (same level => comparable FPS)
+        FrameProfile        frameProfile = FrameProfile::Standard;
         const Metric* Find(const std::string& id) const;
     };
 

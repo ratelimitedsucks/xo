@@ -211,7 +211,10 @@ namespace cli
                 {
                     const bench::MetricDef* d = bench::Def(m.id);
                     if (!d) continue;
-                    Out(Fmt("  %-34s %s", d->label, m.available ? (bench::FormatValue(*d, m.value) + (m.spread > 0 ? Fmt("  (spread %.*f)", d->decimals, m.spread) : std::string())).c_str() : ("n/a: " + m.note).c_str()));
+                    std::string value = m.available ? bench::FormatValue(*d, m.value) : "n/a";
+                    if (m.available && m.spread > 0) value += Fmt("  (spread %.*f)", d->decimals, m.spread);
+                    if (!m.note.empty()) value += "  (" + m.note + ")";
+                    Out(Fmt("  %-34s %s", d->label, value.c_str()));
                 }
             };
             if (what == "diff")
