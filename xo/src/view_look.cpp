@@ -1,4 +1,4 @@
-// X-Lite look: one click downloads, verifies, installs and configures the free tools behind X-Lite's desktop.
+// X-Lite look: downloads, verifies, installs and configures the selected desktop tools.
 #include "views.h"
 #include "gfx.h"
 #include "settings.h"
@@ -141,7 +141,7 @@ namespace views
 
         // ---- component cards ------------------------------------------------------------------------
         const int n = (int)look::Comp::Count + 1;
-        const int columns = W >= S(795) ? n : W >= S(390) ? 2 : 1;
+        const int columns = W >= S(795) ? 3 : W >= S(430) ? 2 : 1;
         const float gap = S(15), cw = (W - gap * (columns - 1)) / (float)columns, ch = S(210);
         auto card = [&](int i, const char* kicker, const char* name, const char* role, const std::string& meta, const char* status, ImU32 statusCol, bool* pick, bool pickable) {
             const ImVec2 ca(x0 + (cw + gap) * (i % columns), y + (ch + gap) * (i / columns));
@@ -169,18 +169,30 @@ namespace views
             int total = 0;
             const int todo = LookTweaksTodo(&total);
             std::string st = todo ? Fmt("%d of %d to apply", todo, total) : std::string("All applied");
-            card(0, "BUILT IN", "Look tweaks", "Taskbar on the left, dark mode, seconds on the clock, X-Lite's Explorer and right-click menu.",
+            card(0, "BUILT IN", "Look tweaks", "Dark mode, compact Explorer, X-Lite right-click menus and the classic Command Prompt palette.",
                  "XO's own registry tweaks, journaled for undo", st.c_str(), todo ? P.mute : P.accent, &g_app.lookTweaks, true);
         }
         for (int i = 0; i < (int)look::Comp::Count; i++)
         {
-            const look::Package& p = look::Pkg((look::Comp)i);
+            const auto component = (look::Comp)i;
+            const look::Package& p = look::Pkg(component);
             const look::CompState& s = g_app.lookState[i];
             const bool pickable = s.status == look::Status::NotInstalled || s.status == look::Status::Installed;
             std::string meta = std::string(p.version) + "  \xC2\xB7  " + p.license + "\n" + p.publisher;
             std::string st = look::StatusLabel(s.status);
             if (!s.detail.empty()) st += " (" + s.detail + ")";
+            const bool wasPicked = g_app.lookPick[i];
             card(i + 1, "DOWNLOADED", p.name, p.role, meta, st.c_str(), StatusColor(s.status), &g_app.lookPick[i], pickable);
+            if (!wasPicked && g_app.lookPick[i])
+            {
+                if (component == look::Comp::StartAllBack)
+                {
+                    g_app.lookPick[(int)look::Comp::OpenShell] = false;
+                    g_app.lookPick[(int)look::Comp::BlurMica] = false;
+                }
+                if (component == look::Comp::OpenShell || component == look::Comp::BlurMica)
+                    g_app.lookPick[(int)look::Comp::StartAllBack] = false;
+            }
         }
         const int rows = (n + columns - 1) / columns;
         y += ch * rows + gap * (rows - 1) + S(24);
@@ -245,10 +257,9 @@ namespace views
         Caps(dl, ImVec2(x0, y), P.faint, "GOOD TO KNOW", 10.0f);
         y += S(22);
         const char* notes[] = {
-            "Credits: ExplorerBlurMica by Maplespe (LGPL-3.0), Open-Shell (MIT), Everything by voidtools. XO never bundles their files; it downloads the official releases.",
-            "If File Explorer ever misbehaves after the frosted look is on, hold Esc while Explorer starts to skip the extension, then remove it here.",
-            "Open-Shell puts its Start button on the left, so XO moves the taskbar left too (as X-Lite does). StartAllBack, ExplorerPatcher or Start11 already installed: Open-Shell is skipped.",
-            "A translucent taskbar (Windhawk) is not included yet: its unattended mod install is only in a pre-release. It will follow once tested on 25H2.",
+            "Windows 11 uses StartAllBack for the X-Lite Start and Explorer settings. Windows 10 can use Open-Shell.",
+            "StartAllBack is a commercial trial. You can use your existing license in StartAllBack.",
+            "StartAllBack and the built-in Look tweaks preserve Windows taskbar alignment. The Activity page can undo the registry changes.",
         };
         for (const char* t : notes) y += TextWrap(dl, FBody, 12.5f, ImVec2(x0, y), W, P.mute, t) + S(8);
         y += S(30);

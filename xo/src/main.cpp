@@ -388,9 +388,13 @@ namespace
         d.Shot("ui-11-look-consent");
         d.Check(d.Click("btn:##go"), "Install and apply");
         d.Check(d.WaitFor([] { return !g_app.Busy(); }, 60), "look setup finishes");
-        bool allSet = true;
-        for (const auto& s : g_app.lookState) allSet &= s.status == look::Status::Configured;
-        d.Check(g_app.lookOk && allSet, "every component reads as set up");
+        bool selectionApplied = true;
+        for (int i = 0; i < (int)look::Comp::Count; i++)
+        {
+            const auto expected = g_app.lookPick[i] ? look::Status::Configured : look::Status::NotInstalled;
+            selectionApplied &= g_app.lookState[i].status == expected;
+        }
+        d.Check(g_app.lookOk && selectionApplied, "the selected components read as set up");
         d.Shot("ui-12-look-done");
         d.Check(d.Click("btn:##lookremove"), "Remove what XO installed");
         d.Check(d.WaitFor([] { return !g_app.Busy(); }, 60), "removal finishes");

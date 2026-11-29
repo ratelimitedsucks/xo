@@ -1,5 +1,7 @@
 #include "look.h"
+#include "catalog_dsl.h"
 #include "engine.h"
+#include "journal.h"
 #include "sysinfo.h"
 #include "util.h"
 
@@ -33,9 +35,18 @@ namespace xo::look
           "https://github.com/Maplespe/ExplorerBlurMica/releases/download/2.1.0/Release_x64.zip",
           "71f678c2356a11a18f9b1e3935d64e035c4f3db71ecf76ff3d27878694f358d5", 280822,
           "ExplorerBlurMica by Maplespe (LGPL-3.0), downloaded from the author's GitHub releases." },
+        { Comp::StartAllBack, "startallback", "StartAllBack", "X-Lite's compact Start menu, Mica Explorer header and classic right-click menus",
+          "3.9.29", "StartAllBack", "Commercial trial", "https://www.startallback.com/",
+          "https://startisback.sfo3.cdn.digitaloceanspaces.com/StartAllBack_3.9.29_setup.exe",
+          "f6ac577834e948c0145cb7bfe5744ae029106bb108d3df909097fda4f170e7b8", 2141440,
+          "Official StartAllBack installer. Continued use after the trial requires a license. XO can configure an existing installation." },
     };
 
     const Package& Pkg(Comp c) { return kPkgs[(int)c]; }
+    bool DefaultSelected(Comp c)
+    {
+        return c == Comp::Everything || (Sys().build >= 22000 ? c == Comp::StartAllBack : c == Comp::OpenShell);
+    }
 
     // Fluent-Metro Open-Shell skin (bonzibudd) — the modern, dark, Windows 11-style Start menu skin.
     // It is published with no license file, so XO never bundles/redistributes it: it downloads the user's
@@ -93,6 +104,37 @@ namespace xo::look
         if (RegOpenKeyExW(root, key.c_str(), 0, KEY_READ | KEY_WOW64_64KEY, &k) != ERROR_SUCCESS) return false;
         RegCloseKey(k);
         return true;
+    }
+    static const wchar_t* kStartAllBackKey = L"Software\\StartIsBack";
+    static bool HasStartAllBack()
+    {
+        const wchar_t* uninstall = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\StartAllBack";
+        return KeyExists(HKEY_LOCAL_MACHINE, uninstall) || KeyExists(HKEY_CURRENT_USER, uninstall);
+    }
+
+    // The 22621.1992 Admin hive supplies the menu layout. The reference VM confirms the Explorer
+    // switches that the old StartAllBack build left at defaults.
+    struct StartSetting { const char* name; DWORD value; };
+    static constexpr StartSetting kStartSettings[] = {
+        { "FrameStyle", 0 }, { "StartMenuDefaultView", 1 }, { "Start_LargeAllAppsIcons", 0 },
+        { "AllProgramsFlyout", 0 }, { "StartMetroAppsFolder", 1 }, { "Start_SortOverride", 10 },
+        { "Start_NotifyNewApps", 0 }, { "Start_AutoCascade", 0 }, { "HideUserFrame", 1 },
+        { "Start_RightPaneIcons", 2 }, { "Start_MinMFU", 9 }, { "Start_ShowUser", 1 },
+        { "Start_ShowMyDocs", 1 }, { "Start_ShowMyPics", 1 }, { "Start_ShowMyMusic", 1 },
+        { "Start_ShowDownloads", 1 }, { "Start_ShowMyComputer", 1 }, { "Start_ShowControlPanel", 1 },
+        { "Start_ShowPCSettings", 1 }, { "Start_ShowRun", 1 }, { "Start_ShowRecentDocs", 0 },
+        { "Start_ShowVideos", 0 }, { "Start_ShowSkyDrive", 0 }, { "StartMenuFavorites", 0 },
+        { "Start_ShowNetPlaces", 0 }, { "Start_ShowNetConn", 0 }, { "Start_AdminToolsRoot", 0 },
+        { "Start_ShowPrinters", 0 }, { "Start_ShowSetProgramAccessAndDefaults", 0 },
+        { "Start_ShowTerminal", 0 }, { "Start_ShowCommandPrompt", 0 },
+        { "NavBarGlass", 1 }, { "OldSearch", 1 }, { "RestyleIcons", 1 }, { "NoXAMLMenus", 1 },
+        { "BottomDetails", 0 }, { "UndeadControlPanel", 1 }, { "RestyleControls", 1 },
+    };
+    static bool StartSettingMatches(const StartSetting& setting)
+    {
+        DWORD value = 0, size = sizeof(value);
+        return RegGetValueW(HKEY_CURRENT_USER, kStartAllBackKey, W(setting.name).c_str(),
+                            RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value == setting.value;
     }
     // Uninstall entry whose DisplayName starts with `prefix` -> key name (product code) and uninstall string
     static bool FindUninstall(const std::wstring& prefix, std::wstring& keyName, std::wstring& uninstall)
@@ -165,7 +207,7 @@ namespace xo::look
         std::wstring k, u;
         for (const wchar_t* n : { L"StartAllBack", L"ExplorerPatcher", L"Start11", L"StartIsBack" })
             if (FindUninstall(n, k, u)) return U(n);
-        if (KeyExists(HKEY_CURRENT_USER, L"Software\\StartIsBack")) return "StartAllBack";
+        if (HasStartAllBack()) return "StartAllBack";
         return {};
     }
 
@@ -212,6 +254,20 @@ namespace xo::look
             std::vector<uint8_t> ini;
             const bool cfg = ReadFileBytes(BlurDir() + L"\\config.ini", ini) && std::string(ini.begin(), ini.end()) == BlurMicaIni();
             s.status = ext && cfg ? Status::Configured : Status::Installed;
+            break;
+        }
+        case Comp::StartAllBack:
+        {
+            if (Sys().build < 22000) { s.status = Status::Unsupported; s.detail = "needs Windows 11"; break; }
+            std::wstring key, un;
+            for (const wchar_t* name : { L"Open-Shell", L"ExplorerPatcher", L"Start11", L"StartIsBack" })
+                if (FindUninstall(name, key, un))
+                {
+                    s.status = Status::Conflict; s.detail = U(name) + " is installed"; return s;
+                }
+            if (HasStartAllBack())
+                s.status = std::all_of(std::begin(kStartSettings), std::end(kStartSettings), StartSettingMatches)
+                    ? Status::Configured : Status::Installed;
             break;
         }
         default: break;
@@ -494,6 +550,51 @@ namespace xo::look
             L("ExplorerBlurMica registered with X-Lite's acrylic settings");
             return true;
         }
+        case Comp::StartAllBack:
+        {
+            const bool existing = HasStartAllBack();
+            Engine engine;
+            engine.Init();
+            Journal journal;
+            if (!journal.Open(Journal::DefaultDir(), "X-Lite StartAllBack settings"))
+            {
+                err = "could not start the StartAllBack undo journal";
+                return false;
+            }
+            journal.BeginTweak("startallback-profile", true);
+            auto apply = [&](const StartSetting& s) {
+                return StartSettingMatches(s) || engine.Run(
+                    dsl::reg(Hive::HKCU, R"(Software\StartIsBack)", s.name, s.value), &journal, err, nullptr);
+            };
+            bool ok = true;
+            if (!existing)
+            {
+                // Set first-run preferences before the installer starts Explorer.
+                ok = apply({ "LegacyTaskbar", 0 }) && apply({ "WelcomeShown", 3 });
+                if (ok)
+                {
+                    const RunResult r = Run(file, L"/allusers /silent", 300000);
+                    const bool installed = HasStartAllBack();
+                    if (installed) SetByXO(c, true);
+                    ok = r.started && r.exitCode == 0 && installed;
+                    if (!ok) err = Fmt("StartAllBack installer failed (%lu)", r.exitCode);
+                }
+                if (ok) ok = apply({ "LegacyTaskbar", 0 });
+            }
+            for (const StartSetting& s : kStartSettings)
+                if (ok) ok = apply(s);
+            journal.Close();
+            if (!ok)
+            {
+                int restored = 0, failed = 0, skipped = 0;
+                Journal::Undo(journal.File(), engine, nullptr, restored, failed, skipped);
+                if (failed) err += "; see Activity for the undo session";
+                return false;
+            }
+            engine.BroadcastSettingsChange();
+            L("StartAllBack configured from the X-Lite 22H2 reference");
+            return true;
+        }
         default: return false;
         }
     }
@@ -540,6 +641,18 @@ namespace xo::look
             (void)err;
             return true;
         }
+        case Comp::StartAllBack:
+        {
+            const std::wstring uninstaller = ProgramFiles() + L"\\StartAllBack\\StartAllBackCfg.exe";
+            const RunResult r = Run(uninstaller, L"/uninstall /elevated /silent", 300000);
+            if (!r.started || r.exitCode != 0 || HasStartAllBack())
+            {
+                err = Fmt("StartAllBack uninstaller failed (%lu)", r.exitCode);
+                return false;
+            }
+            L("StartAllBack removed");
+            return true;
+        }
         default: return false;
         }
     }
@@ -567,19 +680,43 @@ namespace xo::look
         auto say = [&](float p, const std::string& s) { if (o.progress) o.progress(p, s); if (o.log) o.log(s); };
         auto cancelled = [&] { return o.cancel && o.cancel->load(); };
         std::vector<Comp> todo;
+        const bool useStartAllBack = !o.sandbox && Sys().build >= 22000 && o.comps[(int)Comp::StartAllBack];
         for (int i = 0; i < (int)Comp::Count; i++)
         {
             if (!o.comps[i]) continue;
+            if (useStartAllBack && ((Comp)i == Comp::OpenShell || (Comp)i == Comp::BlurMica))
+            {
+                res.perTool.push_back({ Pkg((Comp)i).name, "skipped: StartAllBack selected" });
+                continue;
+            }
             const CompState st = Detect((Comp)i);
             if (st.status == Status::Conflict || st.status == Status::Unsupported || st.status == Status::Foreign)
             {
                 res.perTool.push_back({ Pkg((Comp)i).name, std::string("skipped: ") + StatusLabel(st.status) + (st.detail.empty() ? "" : " (" + st.detail + ")") });
                 continue;
             }
+            if (!o.sandbox && (Comp)i == Comp::StartAllBack && Sys().otherAccount)
+            {
+                res.perTool.push_back({ Pkg((Comp)i).name, "open XO as the signed-in desktop user" });
+                continue;
+            }
             if (st.status == Status::Configured) { res.perTool.push_back({ Pkg((Comp)i).name, "already set up" }); continue; }
             todo.push_back((Comp)i);
         }
-        if (todo.empty()) { res.ok = true; return res; }
+        if (todo.empty())
+        {
+            if (o.restartExplorer && !o.sandbox)
+            {
+                Engine e;
+                e.Init();
+                std::string err;
+                if (!e.RestartExplorer(err)) res.perTool.emplace_back("Explorer restart", err);
+            }
+            res.ok = std::all_of(res.perTool.begin(), res.perTool.end(), [](const auto& t) {
+                return t.second == "already set up" || t.second.rfind("skipped", 0) == 0;
+            });
+            return res;
+        }
 
         // 1. download + verify everything before installing anything
         const std::wstring dl = Dir() + L"\\dl";
@@ -589,6 +726,7 @@ namespace xo::look
         {
             const Package& p = Pkg(todo[i]);
             if (cancelled()) return res;
+            if (!o.sandbox && todo[i] == Comp::StartAllBack && HasStartAllBack()) continue;
             say(0.05f + 0.4f * (float)i / (float)todo.size(), Fmt("Downloading %s %s", p.name, p.version));
             if (o.sandbox) { Sleep(400); continue; }
             std::string url = p.url;
@@ -613,7 +751,7 @@ namespace xo::look
         }
 
         // 2. install + configure
-        bool anyOk = false, needExplorer = false;
+        bool anyOk = false, needExplorer = o.restartExplorer;
         for (size_t i = 0; i < todo.size(); i++)
         {
             const Package& p = Pkg(todo[i]);
@@ -623,7 +761,12 @@ namespace xo::look
             bool ok;
             if (o.sandbox) { Sleep(500); SandSet(todo[i], 1); ok = true; }
             else ok = InstallOne(todo[i], files[i], o.log, err);
-            if (ok) { SetByXO(todo[i], true); anyOk = true; needExplorer |= todo[i] != Comp::Everything; }
+            if (ok)
+            {
+                if (o.sandbox || todo[i] != Comp::StartAllBack) SetByXO(todo[i], true);
+                anyOk = true;
+                needExplorer |= todo[i] != Comp::Everything;
+            }
             res.perTool.push_back({ p.name, ok ? "ok" : err });
         }
 
@@ -634,7 +777,7 @@ namespace xo::look
             Engine e;
             e.Init();
             std::string err;
-            if (!e.RestartExplorer(err) && o.log) o.log("  ! " + err);
+            if (!e.RestartExplorer(err)) res.perTool.emplace_back("Explorer restart", err);
         }
         for (auto& t : res.perTool)
             for (Comp c : todo)

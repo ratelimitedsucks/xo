@@ -1,5 +1,23 @@
 # XO "Set up the X-Lite look": third-party tools spec
 
+## Current 22H2 appearance profile
+
+The Windows 11 Desktop tools default uses the official StartAllBack 3.9.29 installer and a profile verified
+against the running **Optimum 11 V3 (22621.1992)** Hyper-V reference. The guest includes StartAllBack 3.6.8,
+which can render its blur and power flyout differently. The pinned installer hash and machine install
+switch are published in the [Windows Package Manager manifest](https://github.com/microsoft/winget-pkgs/blob/master/manifests/s/StartIsBack/StartAllBack/3.9.29/StartIsBack.StartAllBack.installer.yaml).
+
+- Start opens directly to inline All Programs with small icons, glyph shortcuts, and no account portrait.
+- Explorer uses the Windows 11 command bar with a Mica header, classic search and context menus, and updated icons.
+- A new install keeps the native taskbar. Existing StartAllBack installations keep their taskbar choice and
+  ownership. Their profile changes are journaled like those for a new install.
+- The built-in Look tweaks open Explorer to This PC in Compact view, add the X-Lite desktop and Explorer
+  menu entries, and give classic Command Prompt its blue-on-dark palette.
+- Open-Shell remains available for Windows 10. ExplorerBlurMica is a separate optional Windows 11 tool.
+  Choose a StartAllBack setup or the Open-Shell and ExplorerBlurMica setup.
+
+## Historical 25H2 tool research
+
 This spec covers how XO downloads, installs, configures, detects and removes the free tools that recreate the desktop look of Windows X-Lite "Optimum 11 25H2" on a stock Windows 11 25H2 PC (build 26200). It is a spec only: nothing here was downloaded, run or installed on the dev box. It was researched on 2026-11-24 from the GitHub REST API, the vendors' own pages and source code, and the extracted image.
 
 Companion docs: `analysis/X-LITE-RECON.md` §6 and §7.4 describe the image itself. The native, registry-only part of the look (`dark-mode`, `taskbar-left`, `clock-sec` and the rest of the `P_LOOK` preset in `src/catalog_xlite.cpp`) is already in the catalog and is not repeated here.

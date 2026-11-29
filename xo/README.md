@@ -41,11 +41,13 @@ plus `dist\xo-cli.exe` for scripts.
   without vsync, with 1 ms timer resolution and three frames in flight, like a game. It calibrates to about 6 ms
   per frame on the GPU it runs on, and "Test after" reuses the "Test before" load, so the two are comparable.
   It reports average FPS, 1% and 0.1% lows, frame-time variation and stutters per minute.
-- **X-Lite look, one click**: In **Appearance → Desktop tools**, XO downloads Everything (search), Open-Shell (classic dark Start menu) and
-  ExplorerBlurMica (frosted Explorer) from their authors and verifies each file against a pinned SHA-256.
-  It installs them silently, configures them with X-Lite's own settings (taken from the image) and restarts
-  Explorer once. The look preset also sets the legacy Command Prompt and console palette from the ISO.
-  **Remove what XO installed** takes them away again. Full spec: `docs/LOOK-TOOLS.md`.
+- **X-Lite look, one click**. In **Appearance → Desktop tools**, Windows 11 defaults to StartAllBack
+  for the inline All Programs menu, Mica Explorer header and classic right-click menus from the
+  22H2 reference VM. XO installs the official trial or configures the existing installation.
+  StartAllBack requires a license after its trial. Windows 10 uses Open-Shell for the classic Start menu.
+  The built-in Look tweaks apply the dark theme, compact Explorer, desktop and folder menu entries,
+  and the classic Command Prompt palette. Taskbar alignment stays as set in Windows.
+  **Activity** restores journaled settings. **Remove what XO installed** removes XO-managed tools.
 - **Fast, language-independent detection**: registry, Service Control Manager, Task Scheduler COM and WinRT
   PackageManager. No command output is parsed. A full scan takes well under a second.
 - **Wallpaper and pointers**. In **Appearance → Wallpaper and pointers**, select the X-Lite wallpaper, Windows Default,
@@ -79,7 +81,7 @@ xo-cli --sandbox --apply xlite-full --yes                  (HKCU\Software\XO-San
 xo-cli --bench before [--quick|--thorough] [--no-fps]      diagnostics snapshot
 xo-cli --bench after --report diff.json                    snapshot + diff against before
 xo-cli --bench fps | --bench diff
-xo-cli --look status | install | remove [--only openshell,...]   X-Lite look tools (elevated)
+xo-cli --look status | install | remove [--only startallback,...]   X-Lite look tools (elevated)
 ```
 
 Exit codes: 0 ok, 1 catalog problems, 2 some actions failed, 3 needs administrator, 4 bad arguments.

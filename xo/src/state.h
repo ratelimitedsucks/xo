@@ -80,8 +80,8 @@ namespace xo
 
         // X-Lite look (third-party tools)
         look::CompState     lookState[(int)look::Comp::Count];
-        bool                lookPick[(int)look::Comp::Count] = { true, true, true };
-        bool                lookTweaks = true;  // also apply the native look tweaks (taskbar left, dark mode...)
+        bool                lookPick[(int)look::Comp::Count]{};
+        bool                lookTweaks = true;  // also apply the native appearance tweaks
         std::string         lookPhase;
         float               lookProgress = 0;
         bool                lookDone = false, lookOk = false, lookWasRemove = false;

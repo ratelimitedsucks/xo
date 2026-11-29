@@ -865,8 +865,16 @@ namespace xo
             .summary = "Taskbar icons and Start start at the left edge",
             .details = "Sets TaskbarAl to 0 to move Start and the taskbar buttons left on the native Windows 11 taskbar. The image uses a separate StartAllBack taskbar.",
             .cat = Category::Interface, .tier = Tier::Recommended, .src = Source::Microsoft,
-            .presets = P_LOOK, .flags = F_REVERT_DELETES | F_EXPLORER | F_WIN11, .minBuild = 22000,
+            .flags = F_REVERT_DELETES | F_EXPLORER | F_WIN11, .minBuild = 22000,
             .apply = { reg(CU, EXP_ADVANCED, "TaskbarAl", 0) },
+        });
+        out.push_back({
+            .id = "xlite-transparency", .name = "Enable Windows transparency",
+            .summary = "Allow translucent shell surfaces where Windows and StartAllBack support them",
+            .details = "Uses the transparency setting from the X-Lite 22H2 reference desktop.",
+            .cat = Category::Interface, .tier = Tier::Recommended, .src = Source::XLiteImage,
+            .presets = P_LOOK, .flags = F_REVERT_DELETES | F_EXPLORER,
+            .apply = { reg(CU, R"(SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize)", "EnableTransparency", 1) },
         });
         out.push_back({
             .id = "clock-sec", .name = "Show seconds in the clock",
@@ -1002,7 +1010,7 @@ namespace xo
             .summary = "Print Screen copies the screen instead of opening Snipping Tool",
             .details = "Sets PrintScreenKeyForSnippingEnabled to 0 for the current user. Set in the image, which also removes Snipping Tool.",
             .cat = Category::Interface, .tier = Tier::Recommended, .src = Source::XLiteImage,
-            .presets = P_LOOK, .flags = F_REVERT_DELETES | F_SIGNOUT,
+            .flags = F_REVERT_DELETES | F_SIGNOUT,
             .apply = { reg(CU, R"(Control Panel\Keyboard)", "PrintScreenKeyForSnippingEnabled", 0) },
         });
         out.push_back({
@@ -1243,7 +1251,8 @@ namespace xo
                 apply.push_back(regSz(LM, (k + R"(\shell\cmd1)").c_str(), "MUIVerb", "Open here"));
                 apply.push_back(regSz(LM, (k + R"(\shell\cmd1)").c_str(), "Icon", "imageres.dll,-5323"));
                 apply.push_back(regSz(LM, (k + R"(\shell\cmd1)").c_str(), "NoWorkingDirectory", ""));
-                apply.push_back(regSz(LM, (k + R"(\shell\cmd1\command)").c_str(), "", R"(cmd.exe /s /k pushd "%V")"));
+                const std::string command = std::string(R"(conhost.exe cmd.exe /s /k pushd ")") + r.arg + '"';
+                apply.push_back(regSz(LM, (k + R"(\shell\cmd1\command)").c_str(), "", command.c_str()));
                 apply.push_back(regSz(LM, (k + R"(\shell\cmd2)").c_str(), "", "Open here as administrator"));
                 apply.push_back(regSz(LM, (k + R"(\shell\cmd2)").c_str(), "HasLUAShield", ""));
                 apply.push_back(regSz(LM, (k + R"(\shell\cmd2)").c_str(), "Icon", "imageres.dll,-5324"));
@@ -1253,11 +1262,58 @@ namespace xo
             out.push_back({
                 .id = "ctx-cmd", .name = "Add Command Prompt menu",
                 .summary = "Open cmd here, normally or as admin, from folders, drives and desktop",
-                .details = "Adds a Command Prompt submenu with Open here and Open here as administrator to folders, folder backgrounds, drives and the desktop. Verbatim from the image; it replaces the old catalog's CMD/PowerShell entries, which the image does not have.",
+                .details = "Adds the Command Prompt submenu from the image to folders, folder backgrounds, drives and the desktop. Open here uses Windows Console Host so the X-Lite console settings apply.",
                 .cat = Category::ContextMenu, .tier = Tier::Recommended, .src = Source::XLiteImage,
                 .presets = P_LOOK,
                 .apply = std::move(apply),
                 .revert = std::move(revert),
+            });
+        }
+        {
+            std::vector<Action> apply, revert;
+            // Explorer supplies the working directory. Keeping it out of the command text also
+            // lets paths containing PowerShell syntax pass through unchanged.
+            for (const char* key : {
+                 R"(SOFTWARE\Classes\Directory\Background\shell\PowerShellAsAdmin)",
+                 R"(SOFTWARE\Classes\Directory\shell\PowerShellAsAdmin)",
+                 R"(SOFTWARE\Classes\Drive\shell\PowerShellAsAdmin)" })
+            {
+                const std::string commandKey = std::string(key) + "\\command";
+                apply.push_back(regSz(LM, key, "", "PowerShell Here as Admin"));
+                apply.push_back(regSz(LM, key, "Icon", "powershell.exe"));
+                apply.push_back(regSz(LM, key, "HasLUAShield", ""));
+                apply.push_back(regSz(LM, commandKey.c_str(), "",
+                    R"(powershell.exe -NoProfile -Command "Start-Process powershell.exe -Verb RunAs -WorkingDirectory (Get-Location).ProviderPath")"));
+                revert.push_back(regDelKey(LM, key));
+            }
+            out.push_back({
+                .id = "ctx-powershell-admin", .name = "Add PowerShell Here as Admin",
+                .summary = "Open elevated PowerShell from the desktop, a folder or a drive",
+                .details = "Adds the Windows PowerShell shortcut visible in the X-Lite 22H2 desktop and File Explorer. Windows asks for administrator approval when you use it.",
+                .cat = Category::ContextMenu, .tier = Tier::Recommended, .src = Source::XLiteImage,
+                .presets = P_LOOK,
+                .apply = std::move(apply), .revert = std::move(revert),
+            });
+        }
+        {
+            std::vector<Action> apply, revert;
+            for (const char* key : { R"(SOFTWARE\Classes\*\shell\runas)", R"(SOFTWARE\Classes\Directory\shell\runas)" })
+            {
+                const std::string commandKey = std::string(key) + "\\command";
+                apply.push_back(regSz(LM, key, "", "Take Ownership"));
+                apply.push_back(regSz(LM, key, "HasLUAShield", ""));
+                apply.push_back(regSz(LM, key, "NoWorkingDirectory", ""));
+                apply.push_back(regSz(LM, commandKey.c_str(), "", R"(takeown.exe /f "%1")"));
+                apply.push_back(regSz(LM, commandKey.c_str(), "IsolatedCommand", R"(takeown.exe /f "%1")"));
+                revert.push_back(regDelKey(LM, key));
+            }
+            out.push_back({
+                .id = "ctx-take-ownership", .name = "Add Take Ownership",
+                .summary = "File and folder shortcut to take ownership of the selected item",
+                .details = "Adds the context menu item seen in X-Lite. Using it elevates Windows takeown for the selected file or folder only.",
+                .warning = "Taking ownership changes the item's owner. XO's undo restores the menu entry.",
+                .cat = Category::ContextMenu, .tier = Tier::Aggressive, .src = Source::XLiteImage,
+                .apply = std::move(apply), .revert = std::move(revert),
             });
         }
 

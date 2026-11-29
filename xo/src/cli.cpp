@@ -152,7 +152,7 @@ namespace cli
                 "  --list | --check | --scan\n"
                 "  --apply <preset|id,...> [--revert id,...] [--dry-run] [--yes] [--no-restore-point] [--force]\n"
                 "  --undo <file.xoj|last>\n"
-                "  --look status|install|remove [--only everything,openshell,explorerblurmica]   (X-Lite look tools)\n"
+                "  --look status|install|remove [--only startallback,everything,openshell,explorerblurmica]\n"
                 "  --bench before|after|fps|diff [--quick|--thorough] [--no-fps]   (diff = compare saved before/after)\n"
                 "  --sandbox    use HKCU\\Software\\XO-Sandbox instead of the real system\n"
                 "  --report <file.json>\n"
@@ -173,6 +173,8 @@ namespace cli
             const std::string only = Lower(Arg(a, L"--only"));
             if (!only.empty())
                 for (int i = 0; i < (int)look::Comp::Count; i++) o.comps[i] = ("," + only + ",").find("," + std::string(look::Pkg((look::Comp)i).id) + ",") != std::string::npos;
+            else if (what == "install" && !sb)
+                for (int i = 0; i < (int)look::Comp::Count; i++) o.comps[i] = look::DefaultSelected((look::Comp)i);
             o.log = [](const std::string& s) { Out(s); };
             std::string json = "{" + Header() + ", \"look\": [";
             auto status = [&]() {

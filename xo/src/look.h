@@ -1,5 +1,4 @@
-// XO — "Set up the X-Lite look": downloads, verifies, installs and configures the free tools that recreate
-// X-Lite's desktop (frosted Explorer, classic Start menu, Everything search), and removes them again.
+// XO — "Set up the X-Lite look": verifies, installs and configures selected desktop tools.
 //
 // Rules: nothing downloads without the user's consent; every file is verified against a pinned SHA-256
 // before anything runs; only tools XO installed are ever removed; shell-side steps run unelevated.
@@ -15,7 +14,7 @@ namespace xo { class Engine; }
 
 namespace xo::look
 {
-    enum class Comp : uint8_t { Everything, OpenShell, BlurMica, Count };
+    enum class Comp : uint8_t { Everything, OpenShell, BlurMica, StartAllBack, Count };
 
     struct Package
     {
@@ -33,6 +32,7 @@ namespace xo::look
         const char* credit;      // shown in the consent dialog
     };
     const Package& Pkg(Comp c);
+    bool DefaultSelected(Comp c);
     void SetSandbox(bool on);           // demo / tests: simulate under HKCU\Software\XO-Demo\Look
 
     enum class Status : uint8_t { NotInstalled, Installed, Configured, Foreign, Conflict, Unsupported };
@@ -50,8 +50,9 @@ namespace xo::look
 
     struct Options
     {
-        bool comps[(int)Comp::Count] = { true, true, true };
+        bool comps[(int)Comp::Count] = { true, true, true, true };
         bool sandbox = false;            // simulate every step (no network, no installs)
+        bool restartExplorer = false;    // the caller also changed native shell settings
         std::atomic<bool>* cancel = nullptr;
         Progress progress;
         LogFn log;

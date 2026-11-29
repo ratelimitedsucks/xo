@@ -69,6 +69,14 @@ static void TestCatalog(const std::vector<Tweak>& cat)
     }
     for (const Tweak& t : cat)
         for (const Action& a : t.apply) Check(!Engine::Describe(a).empty(), "describe works: " + t.id);
+
+    for (const Tweak& t : cat)
+    {
+        if (t.id == "taskbar-left" || t.id == "prtscn-clipboard")
+            Check(!(t.presets & P_LOOK), "appearance setup keeps user choice: " + t.id);
+        if (t.id == "ctx-powershell-admin" || t.id == "xlite-console" || t.id == "compact-mode")
+            Check((t.presets & P_LOOK) != 0, "appearance setup includes " + t.id);
+    }
 }
 
 static void TestBuildCompatibility(const std::vector<Tweak>& cat)
@@ -319,6 +327,8 @@ static void TestLook()
         Check(strlen(p.sha256) == 64, std::string(p.name) + ": has a pinned SHA-256");
     }
     const std::string xml = look::OpenShellXml();
+    Check(look::DefaultSelected(look::Comp::StartAllBack) == (Sys().build >= 22000), "Windows 11 defaults to StartAllBack");
+    Check(look::DefaultSelected(look::Comp::OpenShell) == (Sys().build < 22000), "Windows 10 defaults to Open-Shell");
     Check(xml.find("<Settings component=\"StartMenu\"") != std::string::npos && xml.find("</Settings>") != std::string::npos && xml.find("Item22.Command=windows_security") != std::string::npos,
           "Open-Shell settings XML is complete");
     Check(look::BlurMicaIni().find("effect=1\r\n") != std::string::npos && look::BlurMicaIni().find("a=160") != std::string::npos, "ExplorerBlurMica config has X-Lite's values");

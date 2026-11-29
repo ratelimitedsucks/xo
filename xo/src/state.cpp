@@ -328,9 +328,10 @@ namespace xo
         {
             auto live = [this](float p, const std::string& s) { Event ev; ev.type = Event::LookLiveE; ev.progress = p; ev.text = s; Post(std::move(ev)); };
             std::vector<std::pair<std::string, std::string>> results;
+            bool lookTweaksOk = true, restartExplorer = false;
             if (r.install && r.tweaks)
             {
-                // Native look tweaks first (Open-Shell assumes a left-aligned taskbar), journaled like any apply.
+                // Apply the native appearance changes with the same undo journal as other tweaks.
                 Journal j;
                 if (j.Open(journalDir, "X-Lite look tweaks"))
                 {
@@ -350,16 +351,24 @@ namespace xo
                         Event s; s.type = Event::StateE; s.idx = (int)i; s.st = e.Detect(t, &s.probes); s.text = ok ? std::string() : err;
                         Post(std::move(s));
                         applied += ok;
+                        lookTweaksOk &= ok;
+                        restartExplorer |= (t.flags & F_EXPLORER) != 0;
+                        if (!ok) results.emplace_back(t.name, err);
                     }
                     j.Close();
                     e.BroadcastSettingsChange();
                     results.push_back({ "Look tweaks", Fmt("%d applied", applied) });
                 }
-                else results.push_back({ "Look tweaks", "undo journal could not be created; skipped" });
+                else
+                {
+                    results.push_back({ "Look tweaks", "undo journal could not be created; skipped" });
+                    lookTweaksOk = false;
+                }
             }
             look::Options o;
             for (int i = 0; i < (int)look::Comp::Count; i++) o.comps[i] = r.comps[i];
             o.sandbox = demo;
+            o.restartExplorer = restartExplorer;
             o.cancel = &cancel;
             o.progress = live;
             o.log = [this](const std::string& s) { LogMsg(LogLevel::Info, s); };
@@ -368,7 +377,7 @@ namespace xo
             for (auto& t : res.perTool) results.push_back(t);
             for (auto& t : res.perTool)
                 LogMsg(t.second == "ok" || t.second == "removed" || t.second == "already set up" ? LogLevel::Ok : LogLevel::Warn, "  " + t.first + ": " + t.second);
-            Event ev; ev.type = Event::LookDoneE; ev.perTool = results; ev.after = res.ok; ev.text = r.install ? "install" : "remove";
+            Event ev; ev.type = Event::LookDoneE; ev.perTool = results; ev.after = res.ok && lookTweaksOk; ev.text = r.install ? "install" : "remove";
             Post(std::move(ev));
         }
 
@@ -406,6 +415,9 @@ namespace xo
         journalDir = demo ? AppDataDir() + L"\\DemoJournal" : Journal::DefaultDir();
         if (demo) bench::SetDir(AppDataDir() + L"\\DemoBench");
         look::SetSandbox(demo);
+        for (int i = 0; i < (int)look::Comp::Count; i++)
+            lookPick[i] = demo ? ((look::Comp)i == look::Comp::StartAllBack || (look::Comp)i == look::Comp::Everything)
+                               : look::DefaultSelected((look::Comp)i);
         RefreshLook();
         LoadBench();
         EnsureDir(journalDir);
