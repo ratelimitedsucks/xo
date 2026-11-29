@@ -173,6 +173,25 @@ namespace xo::look
         { L"controlStyles[4].styles[0]", L"Grid.Row=2" },
         { L"controlStyles[5].target", L"FileExplorerExtensions.CommandBarControl_Wave1, FileExplorerExtensions.CommandBarControl" },
         { L"controlStyles[5].styles[0]", L"Grid.Row=1" },
+        { L"controlStyles[6].target", L"Grid#NormalModeGrid, AutoSuggestBox#FileExplorerSearchBox > Grid#LayoutRoot > TextBox > Grid@CommonStates > Border#BorderElement" },
+        { L"controlStyles[6].styles[0]", LR"(Background:=<SolidColorBrush Color="{ThemeResource SystemChromeLowColor}" />)" },
+        { L"controlStyles[6].styles[1]", L"BorderBrush=#606060" },
+        { L"controlStyles[6].styles[2]", L"BorderThickness=1" },
+        { L"controlStyles[6].styles[3]", L"CornerRadius=4" },
+        { L"controlStyles[6].styles[4]", L"Height=28" },
+        { L"controlStyles[6].styles[5]", L"MinHeight=28" },
+        { L"controlStyles[6].styles[6]", L"VerticalAlignment=Center" },
+        { L"controlStyles[7].target", L"AutoSuggestBox#PART_AutoSuggestBox > Grid#LayoutRoot > TextBox#TextBox" },
+        { L"controlStyles[7].styles[0]", L"CornerRadius=4" },
+        { L"controlStyles[8].target", L"AutoSuggestBox#FileExplorerSearchBox" },
+        { L"controlStyles[8].styles[0]", L"MinWidth=112" },
+        { L"controlStyles[8].styles[1]", L"Width=164" },
+        { L"controlStyles[8].styles[2]", L"HorizontalAlignment=Left" },
+        { L"controlStyles[8].styles[3]", L"Margin=8,0,0,0" },
+        { L"controlStyles[9].target", L"Grid#NavigationBarControlGrid" },
+        { L"controlStyles[9].styles[0]", LR"(ColumnDefinitions:=<ColumnDefinitionCollection><ColumnDefinition Width="Auto"/><ColumnDefinition Width="69*"/><ColumnDefinition Width="31*"/></ColumnDefinitionCollection>)" },
+        { L"controlStyles[10].target", L"AutoSuggestBox#FileExplorerSearchBox > Grid#LayoutRoot > TextBox#TextBox" },
+        { L"controlStyles[10].styles[0]", L"FontSize=12" },
     };
 
     static bool WindhawkModConfigured(Comp c, const std::wstring& key)
@@ -774,7 +793,15 @@ namespace xo::look
             std::wstring settings = L"mod settings set " + id;
             if (mica)
                 for (const auto& setting : kExplorerMicaSettings)
-                    settings += std::wstring(L" \"") + setting.name + L"=" + setting.value + L"\"";
+                {
+                    settings += std::wstring(L" \"") + setting.name + L"=";
+                    for (const wchar_t* p = setting.value; *p; ++p)
+                    {
+                        if (*p == L'"') settings += L'\\';
+                        settings += *p;
+                    }
+                    settings += L'"';
+                }
             else
                 settings += L" explorerStyle=classicNavigationBar";
             if (runMod(settings) && runMod(L"mod enable " + id) && WindhawkModConfigured(c, key))

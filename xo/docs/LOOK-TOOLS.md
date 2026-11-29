@@ -52,6 +52,8 @@ Explorer.
 On Windows 11 24H2 x64, select **Explorer toolbar Mica** under **Appearance → Desktop tools**.
 The option exposes wallpaper-tinted Mica behind the command and address rows, puts the command bar
 above the address bar, hides the Details button, and keeps tabs. It can set the order by itself.
+The native address and search fields use compact outlines based on the stock QEMU comparison.
+Folder breadcrumbs and navigation remain the controls provided by Windows 11 24H2.
 For the full effect, use the native Windows 11 address bar. The Classic Explorer navigation bar
 mod can leave its older address row gray.
 The original X-Lite 22H2 guest uses StartAllBack's **Mica effect on top**. On stock 24H2, XO uses
