@@ -17,6 +17,10 @@
 
 namespace xo::look
 {
+    static constexpr char kWindhawkUrl[] = "https://github.com/ramensoftware/windhawk/releases/download/2.0.0-beta.1/windhawk_setup.exe";
+    static constexpr char kWindhawkSha256[] = "c1b437e0a4684966aafa19a61f74994d069f72d602df273d7ebf7b6bc0fce4f4";
+    static constexpr uint64_t kWindhawkSize = 18665000;
+
     // Pinned packages: versions and SHA-256 read from the publishers' own metadata on 2026-11-24
     // (GitHub release API digests; voidtools' .sha256 file). See docs/LOOK-TOOLS.md.
     static const Package kPkgs[] = {
@@ -42,9 +46,12 @@ namespace xo::look
           "Official StartAllBack installer. Continued use after the trial requires a license. XO can configure an existing installation." },
         { Comp::ExplorerToolbar, "explorer-toolbar", "Classic Explorer toolbar", "Windhawk's Classic Explorer navigation bar mod puts the command bar above the address bar and keeps tabs.",
           "Windhawk 2.0 beta 1", "Ramen Software / m417z", "GPL-3.0", "https://windhawk.net/mods/explorer-frame-classic",
-          "https://github.com/ramensoftware/windhawk/releases/download/2.0.0-beta.1/windhawk_setup.exe",
-          "c1b437e0a4684966aafa19a61f74994d069f72d602df273d7ebf7b6bc0fce4f4", 18665000,
+          kWindhawkUrl, kWindhawkSha256, kWindhawkSize,
           "Optional pre-release. Windhawk installs mod 1.0.9 from its own catalog." },
+        { Comp::ExplorerMica, "explorer-mica", "Explorer toolbar Mica", "Adds wallpaper-tinted Mica, puts the command bar above the address bar, and hides the Details button.",
+          "Windhawk 2.0 beta 1", "Ramen Software / m417z", "GPL-3.0", "https://windhawk.net/mods/windows-11-file-explorer-styler",
+          kWindhawkUrl, kWindhawkSha256, kWindhawkSize,
+          "Optional pre-release. Windhawk installs File Explorer Styler 1.7.1 from its catalog." },
     };
 
     const Package& Pkg(Comp c) { return kPkgs[(int)c]; }
@@ -117,7 +124,14 @@ namespace xo::look
         return KeyExists(HKEY_LOCAL_MACHINE, uninstall) || KeyExists(HKEY_CURRENT_USER, uninstall);
     }
 
-    static const std::wstring kWindhawkMod = L"SOFTWARE\\Windhawk\\Engine\\Mods\\explorer-frame-classic";
+    static const wchar_t* WindhawkModId(Comp c)
+    {
+        return c == Comp::ExplorerMica ? L"windows-11-file-explorer-styler" : L"explorer-frame-classic";
+    }
+    static std::wstring WindhawkModKey(const wchar_t* id)
+    {
+        return std::wstring(L"SOFTWARE\\Windhawk\\Engine\\Mods\\") + id;
+    }
     static const wchar_t* kWindhawkUninstall = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Windhawk";
 
     static std::wstring WindhawkCli()
@@ -135,13 +149,51 @@ namespace xo::look
                FileExists(ProgramFiles() + L"\\Windhawk\\windhawk.exe");
     }
 
-    static bool ToolbarConfigured()
+    static bool WindhawkModEnabled(const std::wstring& key)
     {
         DWORD disabled = 1, size = sizeof(disabled);
-        return RegGetValueW(HKEY_LOCAL_MACHINE, kWindhawkMod.c_str(), L"Disabled",
+        return RegGetValueW(HKEY_LOCAL_MACHINE, key.c_str(), L"Disabled",
                             RRF_RT_REG_DWORD | RRF_SUBKEY_WOW6464KEY, nullptr, &disabled, &size) == ERROR_SUCCESS &&
-               !disabled &&
-               RegStr(HKEY_LOCAL_MACHINE, kWindhawkMod + L"\\Settings", L"explorerStyle") == L"classicNavigationBar";
+               !disabled;
+    }
+
+    struct WindhawkSetting { const wchar_t* name; const wchar_t* value; };
+    static constexpr WindhawkSetting kExplorerMicaSettings[] = {
+        { L"backgroundTranslucentEffect", L"mica" },
+        { L"backgroundTranslucentEffectRegion", L"explorerFrame" },
+        { L"controlStyles[0].target", L"FileExplorerExtensions.CommandBarControl > Grid, FileExplorerExtensions.CommandBarControl_Wave1 > Grid, Grid#CommandBarControlRootGrid" },
+        { L"controlStyles[0].styles[0]", L"Background=Transparent" },
+        { L"controlStyles[1].target", L"CommandBar#FileExplorerCommandBar" },
+        { L"controlStyles[1].styles[0]", L"Background=Transparent" },
+        { L"controlStyles[2].target", L"Grid#NavigationBarControlGrid, FileExplorerExtensions.NavigationBarControl > Grid" },
+        { L"controlStyles[2].styles[0]", L"Background=Transparent" },
+        { L"controlStyles[3].target", L"CommandBar#FileExplorerSecondaryCommandBar" },
+        { L"controlStyles[3].styles[0]", L"Visibility=Collapsed" },
+        { L"controlStyles[4].target", L"FileExplorerExtensions.NavigationBarControl" },
+        { L"controlStyles[4].styles[0]", L"Grid.Row=2" },
+        { L"controlStyles[5].target", L"FileExplorerExtensions.CommandBarControl_Wave1, FileExplorerExtensions.CommandBarControl" },
+        { L"controlStyles[5].styles[0]", L"Grid.Row=1" },
+    };
+
+    static bool WindhawkModConfigured(Comp c, const std::wstring& key)
+    {
+        if (!WindhawkModEnabled(key)) return false;
+        const auto settings = key + L"\\Settings";
+        if (c == Comp::ExplorerToolbar)
+            return RegStr(HKEY_LOCAL_MACHINE, settings, L"explorerStyle") == L"classicNavigationBar";
+        return std::all_of(std::begin(kExplorerMicaSettings), std::end(kExplorerMicaSettings), [&](const auto& setting) {
+            return RegStr(HKEY_LOCAL_MACHINE, settings, setting.name) == setting.value;
+        });
+    }
+
+    static std::string ExplorerMicaConflict()
+    {
+        const auto blurRegistration = std::wstring(L"SOFTWARE\\Classes\\CLSID\\") + kBlurClsid + L"\\InprocServer32";
+        if (KeyExists(HKEY_LOCAL_MACHINE, blurRegistration) || KeyExists(HKEY_CURRENT_USER, blurRegistration))
+            return "ExplorerBlurMica is installed";
+        if (WindhawkModEnabled(WindhawkModKey(L"windows-11-taskbar-styler")))
+            return "Windows 11 Taskbar Styler is enabled";
+        return {};
     }
 
     // The 22621.1992 Admin hive supplies the menu layout. The reference VM confirms the Explorer
@@ -279,6 +331,12 @@ namespace xo::look
         case Comp::BlurMica:
         {
             if (Sys().build < 22000) { s.status = Status::Unsupported; s.detail = "needs Windows 11"; break; }
+            if (WindhawkModEnabled(WindhawkModKey(WindhawkModId(Comp::ExplorerMica))))
+            {
+                s.status = Status::Conflict;
+                s.detail = "Windows 11 File Explorer Styler is enabled";
+                break;
+            }
             const std::wstring path = RegStr(HKEY_LOCAL_MACHINE, std::wstring(L"SOFTWARE\\Classes\\CLSID\\") + kBlurClsid + L"\\InprocServer32", nullptr);
             if (path.empty()) break;
             if (_wcsicmp(path.c_str(), (BlurDir() + L"\\ExplorerBlurMica.dll").c_str()) != 0) { s.status = Status::Foreign; s.detail = U(path); break; }
@@ -303,7 +361,9 @@ namespace xo::look
             break;
         }
         case Comp::ExplorerToolbar:
+        case Comp::ExplorerMica:
         {
+            const auto key = WindhawkModKey(WindhawkModId(c));
             SYSTEM_INFO system{};
             GetNativeSystemInfo(&system);
             if (Sys().build != 26100 || system.wProcessorArchitecture != PROCESSOR_ARCHITECTURE_AMD64)
@@ -311,9 +371,22 @@ namespace xo::look
                 s.status = Status::Unsupported;
                 s.detail = "tested on Windows 11 24H2 x64";
             }
-            else if (ToolbarConfigured())
+            else if (c == Comp::ExplorerMica && KeyExists(HKEY_LOCAL_MACHINE, key) && !s.byXO)
+            {
+                s.status = Status::Foreign;
+                s.detail = "manage the existing File Explorer Styler in Windhawk";
+            }
+            else if (c == Comp::ExplorerMica && !(s.detail = ExplorerMicaConflict()).empty())
+                s.status = Status::Conflict;
+            else if (c == Comp::ExplorerMica && KeyExists(HKEY_LOCAL_MACHINE, key) &&
+                     RegStr(HKEY_LOCAL_MACHINE, key, L"Version") != L"1.7.1")
+            {
+                s.status = Status::Conflict;
+                s.detail = "this profile was tested with File Explorer Styler 1.7.1";
+            }
+            else if (WindhawkModConfigured(c, key))
                 s.status = Status::Configured;
-            else if (KeyExists(HKEY_LOCAL_MACHINE, kWindhawkMod) && !s.byXO)
+            else if (KeyExists(HKEY_LOCAL_MACHINE, key) && !s.byXO)
             {
                 s.status = Status::Foreign;
                 s.detail = "manage the existing mod in Windhawk";
@@ -653,7 +726,13 @@ namespace xo::look
             return true;
         }
         case Comp::ExplorerToolbar:
+        case Comp::ExplorerMica:
         {
+            const bool mica = c == Comp::ExplorerMica;
+            const std::wstring id = WindhawkModId(c);
+            const auto key = WindhawkModKey(id.c_str());
+            if (mica && !(err = ExplorerMicaConflict()).empty()) return false;
+
             std::wstring cli = WindhawkCli();
             if (cli.empty())
             {
@@ -668,29 +747,39 @@ namespace xo::look
                 L("Windhawk installed");
             }
 
-            auto runMod = [&](const wchar_t* args) {
+            auto runMod = [&](const std::wstring& args) {
                 const RunResult result = Run(cli, args, 300000);
                 if (result.started && result.exitCode == 0) return true;
                 err = result.timedOut ? "Windhawk command timed out" : Trim(result.output).substr(0, 220);
                 if (err.empty()) err = Fmt("Windhawk command failed (%lu)", result.exitCode);
                 return false;
             };
-            const bool existing = KeyExists(HKEY_LOCAL_MACHINE, kWindhawkMod);
+            const bool existing = KeyExists(HKEY_LOCAL_MACHINE, key);
             if (existing && !ByXO(c))
             {
-                err = "manage the existing Explorer toolbar mod in Windhawk";
+                err = "manage the existing Explorer mod in Windhawk";
+                return false;
+            }
+            if (mica && existing && RegStr(HKEY_LOCAL_MACHINE, key, L"Version") != L"1.7.1")
+            {
+                err = "this profile was tested with File Explorer Styler 1.7.1";
                 return false;
             }
             if (!existing)
             {
-                L("Installing Classic Explorer navigation bar 1.0.9");
-                if (!runMod(L"mod install explorer-frame-classic 1.0.9 --disabled")) return false;
+                L(mica ? "Installing File Explorer Styler 1.7.1" : "Installing Classic Explorer navigation bar 1.0.9");
+                if (!runMod(L"mod install " + id + (mica ? L" 1.7.1 --disabled" : L" 1.0.9 --disabled"))) return false;
                 SetByXO(c, true);
             }
-            if (runMod(L"mod settings set explorer-frame-classic explorerStyle=classicNavigationBar") &&
-                runMod(L"mod enable explorer-frame-classic") && ToolbarConfigured())
+            std::wstring settings = L"mod settings set " + id;
+            if (mica)
+                for (const auto& setting : kExplorerMicaSettings)
+                    settings += std::wstring(L" \"") + setting.name + L"=" + setting.value + L"\"";
+            else
+                settings += L" explorerStyle=classicNavigationBar";
+            if (runMod(settings) && runMod(L"mod enable " + id) && WindhawkModConfigured(c, key))
                 return true;
-            if (err.empty()) err = "Windhawk did not report an enabled Classic navigation bar";
+            if (err.empty()) err = "Windhawk did not report the requested Explorer settings";
             return false;
         }
         default: return false;
@@ -752,17 +841,20 @@ namespace xo::look
             return true;
         }
         case Comp::ExplorerToolbar:
+        case Comp::ExplorerMica:
         {
-            if (!KeyExists(HKEY_LOCAL_MACHINE, kWindhawkMod)) return true;
+            const std::wstring id = WindhawkModId(c);
+            const auto key = WindhawkModKey(id.c_str());
+            if (!KeyExists(HKEY_LOCAL_MACHINE, key)) return true;
             const std::wstring cli = WindhawkCli();
             if (cli.empty()) { err = "Windhawk's mod CLI is missing"; return false; }
-            const RunResult removed = Run(cli, L"mod remove explorer-frame-classic --yes", 300000);
-            if (removed.exitCode != 0 || KeyExists(HKEY_LOCAL_MACHINE, kWindhawkMod))
+            const RunResult removed = Run(cli, L"mod remove " + id + L" --yes", 300000);
+            if (!removed.started || removed.exitCode != 0 || KeyExists(HKEY_LOCAL_MACHINE, key))
             {
                 err = removed.timedOut ? "Windhawk mod removal timed out" : Fmt("Windhawk mod removal failed (%lu)", removed.exitCode);
                 return false;
             }
-            L("Classic Explorer navigation bar removed");
+            L(U(id) + " removed");
             return true;
         }
         default: return false;
@@ -801,10 +893,15 @@ namespace xo::look
                 res.perTool.push_back({ Pkg((Comp)i).name, "skipped: StartAllBack selected" });
                 continue;
             }
+            if (!o.sandbox && (Comp)i == Comp::BlurMica && o.comps[(int)Comp::ExplorerMica])
+            {
+                res.perTool.push_back({ Pkg(Comp::BlurMica).name, "skipped: Explorer toolbar Mica selected" });
+                continue;
+            }
             const CompState st = Detect((Comp)i);
             if (st.status == Status::Conflict || st.status == Status::Unsupported || st.status == Status::Foreign)
             {
-                const char* prefix = (Comp)i == Comp::ExplorerToolbar ? "" : "skipped: ";
+                const char* prefix = UsesWindhawk((Comp)i) ? "" : "skipped: ";
                 res.perTool.push_back({ Pkg((Comp)i).name, std::string(prefix) + StatusLabel(st.status) + (st.detail.empty() ? "" : " (" + st.detail + ")") });
                 continue;
             }
@@ -835,12 +932,17 @@ namespace xo::look
         const std::wstring dl = Dir() + L"\\dl";
         EnsureDir(dl);
         std::vector<std::wstring> files(todo.size());
+        std::wstring verifiedWindhawk;
         for (size_t i = 0; i < todo.size(); i++)
         {
             const Package& p = Pkg(todo[i]);
             if (cancelled()) return res;
             if (!o.sandbox && todo[i] == Comp::StartAllBack && HasStartAllBack()) continue;
-            if (!o.sandbox && todo[i] == Comp::ExplorerToolbar && !WindhawkCli().empty()) continue;
+            if (!o.sandbox && UsesWindhawk(todo[i]))
+            {
+                if (!WindhawkCli().empty()) continue;
+                if (!verifiedWindhawk.empty()) { files[i] = verifiedWindhawk; continue; }
+            }
             say(0.05f + 0.4f * (float)i / (float)todo.size(), Fmt("Downloading %s %s", p.name, p.version));
             if (o.sandbox) { Sleep(400); continue; }
             std::string url = p.url;
@@ -862,6 +964,7 @@ namespace xo::look
                 return res;
             }
             if (o.log) o.log(std::string("  verified ") + p.name + " (SHA-256 matches)");
+            if (UsesWindhawk(todo[i])) verifiedWindhawk = files[i];
         }
 
         // 2. install + configure
@@ -926,7 +1029,7 @@ namespace xo::look
             if (o.sandbox) { Sleep(300); SandSet(c, 0); ok = true; }
             else ok = RemoveOne(c, o.log, err);
             if (ok) SetByXO(c, false);
-            needExplorer |= ok && (c == Comp::BlurMica || c == Comp::ExplorerToolbar);
+            needExplorer |= ok && (c == Comp::BlurMica || UsesWindhawk(c));
             removedBlurMica |= ok && c == Comp::BlurMica;
             res.perTool.push_back({ Pkg(c).name, ok ? "removed" : err });
         }

@@ -152,7 +152,7 @@ namespace cli
                 "  --list | --check | --scan\n"
                 "  --apply <preset|id,...> [--revert id,...] [--dry-run] [--yes] [--no-restore-point] [--force]\n"
                 "  --undo <file.xoj|last>\n"
-                "  --look status|install|remove [--only startallback,everything,openshell,explorerblurmica,explorer-toolbar]\n"
+                "  --look status|install|remove [--only startallback,everything,openshell,explorerblurmica,explorer-toolbar,explorer-mica]\n"
                 "  --bench before|after|fps|diff [--quick|--thorough] [--no-fps]   (diff = compare saved before/after)\n"
                 "  --sandbox    use HKCU\\Software\\XO-Sandbox instead of the real system\n"
                 "  --report <file.json>\n"

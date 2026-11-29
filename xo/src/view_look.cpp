@@ -183,11 +183,11 @@ namespace views
             const look::CompState& s = g_app.lookState[i];
             const bool pickable = s.status == look::Status::NotInstalled || s.status == look::Status::Installed;
             std::string meta = std::string(p.version) + "  \xC2\xB7  " + p.license + "\n" + p.publisher;
-            std::string st = component == look::Comp::ExplorerToolbar && s.status == look::Status::Installed
-                ? "Windhawk ready, toolbar needs setup" : look::StatusLabel(s.status);
+            std::string st = look::UsesWindhawk(component) && s.status == look::Status::Installed
+                ? "Windhawk ready, Explorer needs setup" : look::StatusLabel(s.status);
             if (!s.detail.empty()) st += " (" + s.detail + ")";
             const bool wasPicked = g_app.lookPick[i];
-            const char* kicker = component == look::Comp::ExplorerToolbar ? "OPTIONAL · BETA" : "DOWNLOADED";
+            const char* kicker = look::UsesWindhawk(component) ? "OPTIONAL · BETA" : "DOWNLOADED";
             card(i + 1, kicker, p.name, p.role, meta, st.c_str(), StatusColor(s.status), &g_app.lookPick[i], pickable);
             if (!wasPicked && g_app.lookPick[i])
             {
@@ -198,6 +198,10 @@ namespace views
                 }
                 if (component == look::Comp::OpenShell || component == look::Comp::BlurMica)
                     g_app.lookPick[(int)look::Comp::StartAllBack] = false;
+                if (component == look::Comp::BlurMica)
+                    g_app.lookPick[(int)look::Comp::ExplorerMica] = false;
+                if (component == look::Comp::ExplorerMica)
+                    g_app.lookPick[(int)look::Comp::BlurMica] = false;
             }
         }
         const int rows = (n + columns - 1) / columns;
@@ -324,7 +328,7 @@ namespace views
             Text(dl, FSemi, 13.0f, ImVec2(px + S(24), y), P.text, Fmt("%s %s", p.name, p.version).c_str());
             std::string host = p.url;
             host = host.substr(8, host.find('/', 8) - 8);
-            const bool haveWindhawk = p.comp == look::Comp::ExplorerToolbar && g_app.lookState[i].status == look::Status::Installed;
+            const bool haveWindhawk = look::UsesWindhawk(p.comp) && g_app.lookState[i].status == look::Status::Installed;
             const std::string download = haveWindhawk ? "Uses installed Windhawk" : Fmt("%.1f MB from %s", p.size / 1048576.0, host.c_str());
             TextR(dl, FMono, 11.0f, ImVec2(px + pw, y + S(2)), P.faint, download.c_str());
             TextClip(dl, FBody, 12.5f, ImVec2(px + S(24), y + S(19)), pw - S(24), P.mute, p.role);

@@ -47,6 +47,23 @@ Windhawk 1.7.3 and the mod 1.0.9 were tested with StartAllBack 3.9.29 on Windows
 (26100.1742) in QEMU. To restore the stock toolbar order, disable the mod in Windhawk and restart
 Explorer.
 
+### Explorer toolbar Mica
+
+On Windows 11 24H2 x64, select **Explorer toolbar Mica** under **Appearance → Desktop tools**.
+The option exposes wallpaper-tinted Mica behind the command and address rows, puts the command bar
+above the address bar, hides the Details button, and keeps tabs. It can set the order by itself.
+For the full effect, use the native Windows 11 address bar. The Classic Explorer navigation bar
+mod can leave its older address row gray.
+The original X-Lite 22H2 guest uses StartAllBack's **Mica effect on top**. On stock 24H2, XO uses
+[File Explorer Styler](https://windhawk.net/mods/windows-11-file-explorer-styler) 1.7.1 from Windhawk's
+catalog. The [maintainer documents a regression in 1.7.2](https://github.com/ramensoftware/windhawk-mods/issues/7097)
+that can skip windows using Classic Explorer navigation bar.
+
+The corresponding CLI command is `xo-cli --look install --only explorer-mica`. The option starts
+unselected and reuses Windhawk if its mod CLI is available. XO preserves an existing File Explorer
+Styler installation and detects conflicts with ExplorerBlurMica and Windhawk's Taskbar Styler.
+Use `xo-cli --look remove --only explorer-mica` to remove the profile installed by XO.
+
 ## Historical 25H2 tool research
 
 This spec covers how XO downloads, installs, configures, detects and removes the free tools that recreate the desktop look of Windows X-Lite "Optimum 11 25H2" on a stock Windows 11 25H2 PC (build 26200). It is a spec only: nothing here was downloaded, run or installed on the dev box. It was researched on 2026-11-24 from the GitHub REST API, the vendors' own pages and source code, and the extracted image.
