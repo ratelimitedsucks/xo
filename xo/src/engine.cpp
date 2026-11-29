@@ -1086,7 +1086,7 @@ namespace xo
             return true;   // gone: nothing to restore
         }
         if (cur != start && !impl_->SvcSet(name, start, false, err, nullptr)) return false;
-        return !wasRunning || impl_->StartStoppedService(name, err);
+        return !wasRunning || impl_->SvcRunning(name) || impl_->StartStoppedService(name, err);
     }
 
     bool Engine::RestoreTaskEnabled(const std::string& path, bool enabled, std::string& err)
