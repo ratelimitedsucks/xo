@@ -66,7 +66,7 @@ namespace views
         struct Shortcut { const char* label; const char* hint; View view; ImWchar icon; };
         constexpr Shortcut shortcuts[] = {
             { "Tune Windows", "Browse settings by category", View::Category, GSettings },
-            { "Appearance", "Pick wallpaper and pointers", View::Look, GPaint },
+            { "Appearance", "Set up Start, wallpaper and pointers", View::Look, GPaint },
             { "Desktop preview", "Compare before and after", View::Preview, GView },
         };
         for (int i = 0; i < 3; ++i)
@@ -104,7 +104,8 @@ namespace views
             int todo = 0;
             for (const Row& row : g_app.rows)
                 todo += InPreset(*row.t, preset) && g_app.CanToggle(row) && !g_app.SwitchOn(row);
-            const std::string action = todo ? Fmt("Stage %d", todo) : "All set";
+            const char* completed = preset.bit == P_LOOK ? "Look tweaks set" : "All set";
+            const std::string action = todo ? Fmt("Stage %d", todo) : completed;
             ImGui::PushID(i);
             if (Button("##stage", ImVec2(textX, end.y - S(52)), ImVec2(textW, S(36)), action.c_str(),
                        preset.bit ? 0 : 2, todo > 0 && !g_app.Busy()))

@@ -79,7 +79,7 @@ namespace xo
         { "essentials",  "Essentials",    "Safe privacy and cleanup defaults for any PC.", P_ESSENTIALS },
         { "privacy",     "Privacy",       "Everything that stops data leaving the PC, AI features included.", P_PRIVACY },
         { "performance", "Performance",   "Less background work, snappier desktop, better for games.", P_PERFORMANCE },
-        { "xlite-look",  "X-Lite look",   "The X-Lite desktop: taskbar, Explorer and context menus.", P_LOOK },
+        { "xlite-look",  "X-Lite look",   "Built-in Windows look tweaks. Set up the classic Start menu in Appearance.", P_LOOK },
         { "xlite-full",  "X-Lite parity", "Everything the X-Lite image does, risky changes included.", 0 },
     };
     const int kPresetCount = (int)(sizeof(kPresets) / sizeof(kPresets[0]));
