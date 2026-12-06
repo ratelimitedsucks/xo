@@ -420,7 +420,7 @@ namespace views
         auto header = [&](ImVec2 p, float width) {
             ImDrawList* dl = ImGui::GetWindowDrawList();
             float y = PageTitle(dl, p, "", "Choose apps to remove",
-                "Stage individual apps, then review your selection. Removal affects all users and new profiles. Reinstall removed apps through the Store or winget.",
+                "Stage individual apps, then review the removal and reinstall details for each one.",
                 width);
             Text(dl, FSemi, 13.0f, ImVec2(p.x, p.y + y + S(8)), P.mute,
                  Fmt("%d selected", selected).c_str());

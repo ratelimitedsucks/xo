@@ -74,6 +74,7 @@ namespace xo
         // Detect lists may probe registry values the apply list doesn't set directly (command tweaks).
         for (const Action& a : t.detect)
             if (a.op == Op::RegDel) WriteDword(hivePath(a.hive, a.key), W(a.name).c_str(), 1);
+            else if (a.op == Op::RegDelKey) WriteDword(hivePath(a.hive, a.key), L"XOSeed", 1);
         for (const Action& a : t.detect)
             if (a.op == Op::RegSet)
             {

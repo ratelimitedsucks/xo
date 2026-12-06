@@ -21,9 +21,12 @@ plus `dist\xo-cli.exe` for scripts.
   (Defender, SmartScreen, firewall, UAC, update blocking, deletions) need an explicit acknowledgement.
 - **Exact undo**: every apply session writes a journal of the *previous* value of everything it touched.
   Undo in *Activity* puts back what this PC had, not an assumed default. A restore point is made first.
-- **Debloat**. Choose from 28 individual app packages, then review the selected removals. Each removal
-  applies to all users and deprovisions the app for new profiles. Removed apps must be reinstalled
-  separately. The original grouped app controls remain in Apps. The per-app workflow was inspired by
+- **Debloat**. Select individual apps, then review and apply the selected removals. Microsoft Store
+  package removals apply to all users and deprovision the app for new profiles. To remove the Edge
+  browser, select **Remove Microsoft Edge**. XO tries Microsoft's uninstaller, then removes the browser
+  and its app registration if Windows blocks it. WebView2 remains installed. Fallback recovery files
+  are stored under %ProgramData%\XO. Reinstall removed apps separately. The grouped controls remain
+  in Apps. The per-app workflow was inspired by
   [Oneclick](https://github.com/QuakedK/Oneclick).
 - **Presets**: Essentials (safe for everyone), Privacy, Performance, X-Lite look, X-Lite parity.
 - **Toolkit**: the two-way switches X-Lite ships as scripts (printing, firewall, updates, UAC, widgets, snap, ink).

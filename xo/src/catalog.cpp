@@ -109,7 +109,7 @@ namespace xo
             { "feedback-hub", "Feedback Hub", "Microsoft.WindowsFeedbackHub", "Windows feedback and diagnostic reporting app." },
             { "get-help", "Get Help", "Microsoft.GetHelp", "Windows help and guided troubleshooting." },
             { "media-player", "Media Player", "Microsoft.ZuneMusic", "Media Player on Windows 11 or Groove Music on older installations." },
-            { "microsoft-365", "Microsoft 365 companion", "Microsoft.MicrosoftOfficeHub", "Microsoft 365 launcher. Installed desktop Office apps use separate packages." },
+            { "microsoft-365", "Microsoft 365 Hub", "Microsoft.MicrosoftOfficeHub", "Microsoft 365 launcher. Installed desktop Office apps use separate packages." },
             { "news", "Microsoft News", "Microsoft.BingNews", "Standalone Microsoft news app." },
             { "notepad", "Notepad", "Microsoft.WindowsNotepad", "Store version of Notepad. File associations may need to be reset." },
             { "outlook", "New Outlook", "Microsoft.OutlookForWindows", "New Outlook mail app. Check for local data before removing it." },

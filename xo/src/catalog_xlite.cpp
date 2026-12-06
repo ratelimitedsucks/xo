@@ -1438,32 +1438,184 @@ namespace xo
             .apply = { appx("Microsoft.WindowsStore") },
         });
         out.push_back({
-            .id = "edge-remove", .name = "Remove Microsoft Edge",
-            .summary = "Runs Edge's own uninstaller; the WebView2 runtime is kept",
-            .details = "Calls Edge's setup.exe with --uninstall --system-level --force-uninstall. The image has no Edge or WebView2 files at all; XO keeps WebView2 because Widgets, Search, new Outlook and many apps need it.",
-            .warning = "Edge's uninstaller can refuse outside the EEA, Windows Update may reinstall Edge, and links that only open in Edge stop working.",
-            .cat = Category::Apps, .tier = Tier::Destructive, .src = Source::XLiteImage,
+            .id = "onedrive-remove", .name = "Remove Microsoft OneDrive",
+            .summary = "Uninstalls the OneDrive sync app using Microsoft's installer",
+            .details = "Uses the registered Microsoft OneDrive setup program to uninstall the sync client. OneDrive folders and files stay in place.",
+            .warning = "OneDrive stops syncing. Finish pending syncs first. Reinstall OneDrive to resume syncing.",
+            .cat = Category::Apps, .tier = Tier::Destructive, .src = Source::Community,
+            .flags = F_APP_PICK,
             .apply = {
-                ps(R"PS($edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application"
-$browser = Join-Path $edge 'msedge.exe'
-if (-not (Test-Path -LiteralPath $browser -ErrorAction Stop)) { exit 0 }
-$setup = Get-ChildItem "$edge\*\Installer\setup.exe" -File -ErrorAction SilentlyContinue |
-    Where-Object { $_.Directory.Parent.Name -match '^\d+\.\d+\.\d+\.\d+$' } |
-    Sort-Object { [version]$_.Directory.Parent.Name } -Descending |
-    Select-Object -First 1
-if (-not $setup) { Write-Output 'Edge setup.exe not found'; exit 2 }
-$result = Start-Process -FilePath $setup.FullName -ArgumentList '--uninstall --system-level --force-uninstall' -Wait -PassThru -ErrorAction Stop
-if ($result.ExitCode -notin 0,19) {
-    Write-Output "Edge's uninstaller returned $($result.ExitCode). Removal may be restricted by Windows."
-    exit $result.ExitCode
+                ps(R"PS($ErrorActionPreference = 'Stop'
+$roots = @('HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+           'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+           'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*')
+$clients = @("$env:LOCALAPPDATA\Microsoft\OneDrive\OneDrive.exe",
+             "$env:ProgramFiles\Microsoft OneDrive\OneDrive.exe",
+             "$([Environment]::GetEnvironmentVariable('ProgramFiles(x86)'))\Microsoft OneDrive\OneDrive.exe")
+function Test-OneDriveClient {
+    foreach ($client in $clients) {
+        if (Test-Path -LiteralPath $client -PathType Leaf) { return $true }
+    }
+    return $false
 }
-if (Test-Path -LiteralPath $browser -ErrorAction Stop) {
-    Write-Output "Edge is still present after the uninstaller returned $($result.ExitCode)."
-    exit 2
-})PS",
-                   "Run the Microsoft Edge uninstaller", 93),
+if (-not (Test-OneDriveClient)) { exit 0 }
+$entries = @(Get-ItemProperty -Path $roots -ErrorAction SilentlyContinue |
+    Where-Object DisplayName -eq 'Microsoft OneDrive')
+if (-not $entries) { throw 'OneDrive is present but has no registered uninstaller.' }
+$setups = foreach ($entry in $entries) {
+    if ($entry.UninstallString -notmatch '^\s*"([^"]+\\OneDriveSetup\.exe)"\s+/uninstall\s*$') {
+        throw 'The registered OneDrive uninstall command could not be verified.'
+    }
+    $path = $Matches[1]
+    $signature = Get-AuthenticodeSignature -LiteralPath $path
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Microsoft Corporation') {
+        throw 'The registered OneDrive setup program does not have a valid Microsoft signature.'
+    }
+    $path
+}
+foreach ($setup in ($setups | Select-Object -Unique)) {
+    $result = Start-Process -FilePath $setup -ArgumentList '/uninstall' -WindowStyle Hidden -Wait -PassThru
+    if ($result.ExitCode -ne 0) { throw "OneDrive setup returned exit code $($result.ExitCode)." }
+}
+for ($attempt = 0; $attempt -lt 15 -and (Test-OneDriveClient); $attempt++) {
+    Start-Sleep -Seconds 1
+}
+if (Test-OneDriveClient) { throw 'The OneDrive client is still present after setup finished.' }
+)PS", "Run the Microsoft OneDrive uninstaller"),
             },
-            .detect = { probeAbsent(R"(%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe)") },
+            .detect = {
+                probeAbsent(R"(%LOCALAPPDATA%\Microsoft\OneDrive\OneDrive.exe)"),
+                probeAbsent(R"(%ProgramFiles%\Microsoft OneDrive\OneDrive.exe)"),
+                probeAbsent(R"(%ProgramFiles(x86)%\Microsoft OneDrive\OneDrive.exe)"),
+            },
+        });
+        constexpr const char* edgeUninstall = R"(SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Microsoft Edge)";
+        constexpr const char* edgeClient = R"(SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{56EB18F8-B008-4CBD-B6D2-8C97FE7E9062})";
+        constexpr const char* edgeClientState = R"(SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\ClientState\{56EB18F8-B008-4CBD-B6D2-8C97FE7E9062})";
+        constexpr const char* edgeClientStateMedium = R"(SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\ClientStateMedium\{56EB18F8-B008-4CBD-B6D2-8C97FE7E9062})";
+        out.push_back({
+            .id = "edge-remove", .name = "Remove Microsoft Edge",
+            .summary = "Removes the Edge browser and keeps the WebView2 runtime",
+            .details = "Tries Microsoft's signed uninstaller first. If Windows blocks it, XO moves the desktop browser files to a recovery folder, then removes Edge's app package and browser-specific registrations.",
+            .warning = "Windows Update may reinstall Edge. Edge-only links stop working. Reinstall Edge to restore the app. Fallback recovery files are stored in ProgramData\\XO.",
+            .cat = Category::Apps, .tier = Tier::Destructive, .src = Source::XLiteImage,
+            .flags = F_APP_PICK,
+            .apply = {
+                ps(R"PS($ErrorActionPreference = 'Stop'
+$programs = [Environment]::GetFolderPath('ProgramFilesX86')
+$edge = Join-Path $programs 'Microsoft\Edge\Application'
+$browser = Join-Path $edge 'msedge.exe'
+$uninstall = 'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Microsoft Edge'
+$product = '{56EB18F8-B008-4CBD-B6D2-8C97FE7E9062}'
+$edgeUpdate = 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate'
+$keys = @($uninstall, "$edgeUpdate\Clients\$product", "$edgeUpdate\ClientState\$product", "$edgeUpdate\ClientStateMedium\$product")
+$packageName = 'Microsoft.MicrosoftEdge.Stable'
+
+if (Test-Path -LiteralPath $browser -PathType Leaf) {
+    # Check the browser and all parent directories before running elevated setup or moving files.
+    for ($item = Get-Item -LiteralPath $browser; $item; $item = $(if ($item -is [IO.FileInfo]) { $item.Directory } else { $item.Parent })) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw 'The Edge installation path contains a reparse point.'
+        }
+    }
+    $setup = Get-ChildItem "$edge\*\Installer\setup.exe" -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Directory.Parent.Name -match '^\d+\.\d+\.\d+\.\d+$' } |
+        Sort-Object { [version]$_.Directory.Parent.Name } -Descending |
+        Select-Object -First 1
+    if (-not $setup) { throw 'Edge setup.exe not found.' }
+    foreach ($item in $setup, $setup.Directory, $setup.Directory.Parent) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw 'The Edge setup path contains a reparse point.'
+        }
+    }
+    $signature = Get-AuthenticodeSignature -LiteralPath $setup.FullName
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Microsoft Corporation') {
+        throw 'The Edge setup program does not have a valid Microsoft signature.'
+    }
+    $result = Start-Process -FilePath $setup.FullName -ArgumentList '--uninstall --msedge --channel=stable --system-level --force-uninstall --verbose-logging' -WindowStyle Hidden -Wait -PassThru
+    if ($result.ExitCode -notin 0,19,93) { throw "The Microsoft Edge uninstaller returned $($result.ExitCode)." }
+    if ($result.ExitCode -in 0,19 -and (Test-Path -LiteralPath $browser)) {
+        throw 'The Microsoft uninstaller finished but Edge is still present.'
+    }
+}
+$moveBrowser = Test-Path -LiteralPath $browser -PathType Leaf
+if ($moveBrowser -and (Get-Process msedge -ErrorAction SilentlyContinue)) {
+    throw 'Close Microsoft Edge and retry the removal.'
+}
+$packages = @(Get-AppxPackage -AllUsers -Name $packageName | Where-Object Name -eq $packageName)
+foreach ($package in $packages) {
+    if ($package.NonRemovable -or $package.PublisherId -ne '8wekyb3d8bbwe') { throw 'The Edge app package did not verify.' }
+}
+$keys = @($keys | Where-Object { Test-Path -LiteralPath "HKLM:\$_" })
+if (-not $moveBrowser -and -not $packages.Count -and -not $keys.Count) { exit 0 }
+
+$backupRoot = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'XO'
+$root = Get-Item -LiteralPath $backupRoot
+if ($root.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'The XO backup path is redirected.' }
+$acl = Get-Acl -LiteralPath $backupRoot
+$owner = $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value
+if (-not $acl.AreAccessRulesProtected -or $owner -notin 'S-1-5-32-544','S-1-5-18') {
+    throw 'The XO backup folder does not have its expected protection.'
+}
+$backup = Join-Path $backupRoot ('Edge-removal-' + [Guid]::NewGuid().ToString('N'))
+New-Item -Path $backup -ItemType Directory | Out-Null
+$backupApp = Join-Path $backup 'Application'
+$reg = Join-Path ([Environment]::SystemDirectory) 'reg.exe'
+foreach ($key in $keys) {
+    $name = Split-Path (Split-Path $key -Parent) -Leaf
+    & $reg export "HKLM\$key" (Join-Path $backup "$name.reg") | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Could not back up $key." }
+}
+
+# The browser's package and registry entries are separate from the WebView2 runtime.
+$moved = $false
+$removedKeys = @()
+try {
+    if ($moveBrowser) {
+        [IO.Directory]::Move($edge, $backupApp)
+        $moved = $true
+    }
+    foreach ($key in $keys) {
+        $removedKeys += $key
+        Remove-Item -LiteralPath "HKLM:\$key" -Recurse
+    }
+    foreach ($package in $packages) {
+        Remove-AppxPackage -Package $package.PackageFullName -AllUsers
+    }
+    if (Get-AppxPackage -AllUsers -Name $packageName | Where-Object Name -eq $packageName) {
+        throw 'The Edge app package is still registered.'
+    }
+} catch {
+    foreach ($key in $removedKeys) {
+        $name = Split-Path (Split-Path $key -Parent) -Leaf
+        & $reg import (Join-Path $backup "$name.reg") | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-Warning "Could not restore $key from $backup." }
+    }
+    if ($moved -and -not (Test-Path -LiteralPath $edge)) { [IO.Directory]::Move($backupApp, $edge) }
+    throw
+}
+try {
+    $shell = New-Object -ComObject WScript.Shell
+    foreach ($folder in 'CommonPrograms','Programs','CommonDesktopDirectory','Desktop') {
+        $parent = [Environment]::GetFolderPath($folder)
+        if (-not $parent) { continue }
+        $shortcut = Join-Path $parent 'Microsoft Edge.lnk'
+        if ((Test-Path -LiteralPath $shortcut -PathType Leaf) -and $shell.CreateShortcut($shortcut).TargetPath -ieq $browser) {
+            Move-Item -LiteralPath $shortcut -Destination (Join-Path $backup "$folder.lnk")
+        }
+    }
+} catch {
+    Write-Warning "Could not move an Edge shortcut: $_"
+}
+)PS", "Remove Microsoft Edge browser and app registration"),
+            },
+            .detect = {
+                probeAbsent(R"(%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe)"),
+                regDelKey(LM, edgeUninstall),
+                regDelKey(LM, edgeClient),
+                regDelKey(LM, edgeClientState),
+                regDelKey(LM, edgeClientStateMedium),
+            },
         });
 
         // =====================================================================================

@@ -109,7 +109,11 @@ static void TestDebloatSelection(const std::vector<Tweak>& cat)
     for (const Tweak& t : cat)
     {
         if (!(t.flags & F_APP_PICK)) continue;
-        Check(t.apply.size() == 1 && t.apply[0].op == Op::AppxRemove, t.id + ": targets exactly one app");
+        const bool desktopApp = t.id == "onedrive-remove" || t.id == "edge-remove";
+        Check(t.apply.size() == 1 && t.apply[0].op == (desktopApp ? Op::PowerShell : Op::AppxRemove),
+            t.id + ": uses the expected removal action");
+        if (desktopApp)
+            Check(!t.detect.empty() && t.revert.empty(), t.id + ": detects removal and has no automatic reinstall");
         for (int i = 0; i < kPresetCount; i++)
             Check(!InPreset(t, kPresets[i]), t.id + ": requires direct selection");
         if (t.id == "debloat-photos") photos = &t;
