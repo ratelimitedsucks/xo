@@ -29,6 +29,8 @@ plus `dist\xo-cli.exe` for scripts.
   in Apps. The per-app workflow was inspired by
   [Oneclick](https://github.com/QuakedK/Oneclick).
 - **Presets**: Essentials (safe for everyone), Privacy, Performance, X-Lite look, X-Lite parity.
+  Performance adds **XO High Performance** to Control Panel > Power Options on supported PCs.
+  Select the plan there when you want to use it.
 - **Toolkit**: the two-way switches X-Lite ships as scripts (printing, firewall, updates, UAC, widgets, snap, ink).
 - **Desktop preview**. Capture the display where XO is open or view the current wallpaper.
   Proposed changes show the selected wallpaper and a summary of staged appearance settings.

@@ -26,6 +26,7 @@ namespace xo
         AppxRemove,      // key = package name, e.g. "Microsoft.BingNews"; all users + deprovisioned
         Cmd,             // key = program, str = arguments, desc = what it does. Not observable by itself.
         PowerShell,      // str = script, desc = what it does. Not observable by itself.
+        CreatePerformancePlan, // add XO's copy of Windows High performance
         // Probe-only ops (valid only in Tweak::detect)
         ProbeWof,        // key = file path: satisfied when the file is WOF-compressed (CompactOS / compact /exe)
         ProbeFileAbsent, // key = file path: satisfied when the file does not exist

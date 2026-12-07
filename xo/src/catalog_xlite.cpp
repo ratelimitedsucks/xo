@@ -691,6 +691,15 @@ namespace xo
         // SYSTEM
         // =====================================================================================
         out.push_back({
+            .id = "xo-high-performance", .name = "Add XO High Performance power plan",
+            .summary = "Adds a selectable plan to Windows Power Options",
+            .details = "Copies Windows High performance as XO High Performance. Choose it in Control Panel > Power Options. Windows keeps your active plan when XO adds the new one.",
+            .warning = "Selecting High Performance can increase power use. Windows limits available plans on Modern Standby devices.",
+            .cat = Category::Performance, .tier = Tier::Aggressive, .src = Source::Microsoft,
+            .presets = P_PERFORMANCE,
+            .apply = { Action{ .op = Op::CreatePerformancePlan } },
+        });
+        out.push_back({
             .id = "ntfs-8dot3", .name = "Turn off 8.3 short names",
             .summary = "New files on NTFS drives get no DOS 8.3 alias",
             .details = "Sets NtfsDisable8dot3NameCreation to 1 for all volumes, which speeds up file creation in very large folders; a few very old installers need short names. Set in the image (stock is 2, per volume).",

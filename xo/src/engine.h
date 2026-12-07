@@ -88,6 +88,7 @@ namespace xo
         bool  RestoreRegKeyAbsent(Hive h, const std::string& key, std::string& err);
         bool  RestoreServiceStart(const std::string& name, uint32_t start, std::string& err, bool wasRunning = false);
         bool  RestoreTaskEnabled(const std::string& path, bool enabled, std::string& err);
+        bool  UndoPerformancePlan(std::string& err);
         bool  RestoreTaskXml(const std::string& path, const std::wstring& xmlFile, std::string& err);
 
         const EngineOptions& Options() const { return opt_; }

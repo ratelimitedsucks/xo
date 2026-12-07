@@ -138,6 +138,7 @@ namespace xo
     }
     void Journal::Package(const std::string& name) { Line({ "APPX", name }); }
     void Journal::Note(const std::string& text) { Line({ "NOTE", text }); }
+    void Journal::PerformancePlanCreated() { Line({ "POWERPLAN" }); }
     void Journal::Wallpaper(const std::wstring& path) { Line({ "WALLPAPER", U(path) }); }
 
     // ------------------------------------------------------------------------------------------
@@ -228,6 +229,8 @@ namespace xo
                 ok = e.RestoreRegAbsent(HiveOf(f[1]), f[2], f[3], f[4], err);
             else if (k == "REGKEY" && f.size() >= 3)
                 counted = false;     // keys are recreated by their REGVAL lines; empty keys are not worth restoring
+            else if (k == "POWERPLAN")
+                ok = e.UndoPerformancePlan(err);
             else if (k == "WALLPAPER" && f.size() >= 2)
                 ok = e.SetWallpaper(W(f[1]), err);
             else if (k == "SVCSTART" && f.size() >= 3)

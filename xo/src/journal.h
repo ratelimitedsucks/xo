@@ -40,6 +40,7 @@ namespace xo
         void TaskDeleted(const std::string& path, bool wasEnabled, const std::wstring& xmlFile);
         void Package(const std::string& name);
         void Note(const std::string& text);
+        void PerformancePlanCreated();
         void Wallpaper(const std::wstring& path);
 
         static std::wstring DefaultDir();                            // %ProgramData%\XO\Journal (elevated) or %APPDATA%\XO\Journal

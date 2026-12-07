@@ -115,6 +115,8 @@ namespace views
 
     static const char* UndoText(const Row& r)
     {
+        if (r.t->id == "xo-high-performance")
+            return "Undo in Activity removes the plan XO created. If you selected it in Power Options, switch to another plan first.";
         if (r.oneWay) return "One-way. XO keeps an undo journal of what it can (Activity), and a restore point is made before system changes. Deleted packages come back from the Microsoft Store.";
         if (r.t->flags & F_REVERT_DELETES) return "Switching it off removes the values XO set, so Windows falls back to its default.";
         return "Switching it off restores the Windows default. Undo in Activity puts back exactly what this PC had before.";

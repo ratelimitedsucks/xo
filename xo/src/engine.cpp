@@ -17,6 +17,7 @@
 #include <winrt/Windows.Management.Deployment.h>
 
 #include <algorithm>
+#include <array>
 
 namespace xo
 {
@@ -26,6 +27,28 @@ namespace xo
     namespace
     {
         const char* HiveName(Hive h) { return h == Hive::HKLM ? "HKLM" : "HKCU"; }
+
+        constexpr GUID kXoPerformance = { 0xb1dd26d3, 0x53de, 0x484e, { 0x94, 0x97, 0xa6, 0x5b, 0xd6, 0x6a, 0x1d, 0x15 } };
+        constexpr GUID kWindowsPerformance = { 0x8c5e7fda, 0xe8bf, 0x4a96, { 0x9a, 0x85, 0xa6, 0xe2, 0x3a, 0x8c, 0x63, 0x5c } };
+        constexpr wchar_t kPerformanceName[] = L"XO High Performance";
+        constexpr char kSandboxPlan[] = "XO-SandboxPowerPlan";
+
+        bool IsModernStandby()
+        {
+            SYSTEM_POWER_CAPABILITIES caps{};
+            return GetPwrCapabilities(&caps) && caps.AoAc;
+        }
+
+        DWORD ReadPerformancePlan(bool& exists, bool& named)
+        {
+            wchar_t name[256]{};
+            DWORD bytes = sizeof(name);
+            const DWORD code = PowerReadFriendlyName(nullptr, &kXoPerformance, nullptr, nullptr,
+                                                      reinterpret_cast<UCHAR*>(name), &bytes);
+            exists = code == ERROR_SUCCESS || code == ERROR_MORE_DATA;
+            named = code == ERROR_SUCCESS && std::wstring(name, wcsnlen(name, std::size(name))) == kPerformanceName;
+            return exists || code == ERROR_FILE_NOT_FOUND || code == ERROR_PATH_NOT_FOUND ? ERROR_SUCCESS : code;
+        }
 
         struct RegData
         {
@@ -784,6 +807,32 @@ namespace xo
         case Op::PowerShell:
             p.current = "not observable";
             return p;
+        case Op::CreatePerformancePlan:
+        {
+            bool exists = false, named = false;
+            if (opt_.sandbox)
+            {
+                named = exists = I.KeyState(Hive::HKLM, kSandboxPlan) == 1;
+            }
+            else
+            {
+                if (ReadPerformancePlan(exists, named) != ERROR_SUCCESS)
+                {
+                    p.current = "could not read power plans";
+                    p.error = true;
+                    return p;
+                }
+                if (!exists && IsModernStandby())
+                {
+                    p.current = "unavailable on Modern Standby";
+                    p.r = ProbeResult::Absent;
+                    return p;
+                }
+            }
+            p.current = named ? "XO High Performance is available" : exists ? "plan ID is already in use" : "XO plan is absent";
+            p.r = named ? ProbeResult::Match : ProbeResult::Differs;
+            return p;
+        }
         case Op::ProbeWof:
         {
             if (opt_.sandbox) { p.current = "n/a in sandbox"; return p; }
@@ -1048,6 +1097,49 @@ namespace xo
             if (r.exitCode != 0) { if (a.blockCode && r.exitCode == (DWORD)a.blockCode) I.blockedByOS = true; err = Fmt("PowerShell exited with %lu: ", (unsigned long)r.exitCode) + Clip(Trim(r.output), 300); return false; }
             return true;
         }
+        case Op::CreatePerformancePlan:
+        {
+            if (opt_.sandbox)
+            {
+                if (I.KeyState(Hive::HKLM, kSandboxPlan) == 1) return true;
+                if (!I.Write(Hive::HKLM, kSandboxPlan, "Exists", REG_DWORD, {1, 0, 0, 0}, err)) return false;
+                if (j) j->PerformancePlanCreated();
+                return true;
+            }
+            bool exists = false, named = false;
+            DWORD code = ReadPerformancePlan(exists, named);
+            if (code != ERROR_SUCCESS) { err = "could not read power plans: " + ErrText(code); return false; }
+            if (named) return true;
+            if (exists) { err = "the XO power plan ID is already in use"; return false; }
+            if (IsModernStandby())
+            {
+                I.blockedByOS = true;
+                err = "Windows only allows Balanced-derived plans on Modern Standby devices";
+                return false;
+            }
+
+            GUID id = kXoPerformance;
+            GUID* destination = &id;
+            code = PowerDuplicateScheme(nullptr, &kWindowsPerformance, &destination);
+            if (code == ERROR_ALREADY_EXISTS)
+            {
+                if (ReadPerformancePlan(exists, named) == ERROR_SUCCESS && named) return true;
+            }
+            if (code != ERROR_SUCCESS) { err = "could not copy High performance: " + ErrText(code); return false; }
+
+            auto displayName = std::to_array(kPerformanceName);
+            code = PowerWriteFriendlyName(nullptr, &kXoPerformance, nullptr, nullptr,
+                                          reinterpret_cast<UCHAR*>(displayName.data()), sizeof(kPerformanceName));
+            if (code != ERROR_SUCCESS)
+            {
+                err = "could not name the XO power plan: " + ErrText(code);
+                const DWORD cleanup = PowerDeleteScheme(nullptr, &kXoPerformance);
+                if (cleanup != ERROR_SUCCESS) err += "; could not remove the incomplete plan: " + ErrText(cleanup);
+                return false;
+            }
+            if (j) j->PerformancePlanCreated();
+            return true;
+        }
         case Op::ProbeWof:
         case Op::ProbeFileAbsent:
         case Op::ProbeHibernate:
@@ -1060,6 +1152,29 @@ namespace xo
     bool Engine::RestoreRegValue(Hive h, const std::string& key, const std::string& name, uint32_t type, const std::vector<uint8_t>& data, std::string& err)
     {
         return impl_->Write(h, key, name, type, data, err);
+    }
+
+    bool Engine::UndoPerformancePlan(std::string& err)
+    {
+        if (opt_.sandbox) return impl_->DeleteTree(Hive::HKLM, kSandboxPlan, err);
+
+        bool exists = false, named = false;
+        DWORD code = ReadPerformancePlan(exists, named);
+        if (code != ERROR_SUCCESS) { err = "could not read power plans: " + ErrText(code); return false; }
+        if (!exists) return true;
+        if (!named) { err = "the XO power plan was renamed; XO will leave it in place"; return false; }
+
+        GUID* active = nullptr;
+        code = PowerGetActiveScheme(nullptr, &active);
+        if (code != ERROR_SUCCESS) { err = "could not identify the active power plan: " + ErrText(code); return false; }
+        const bool isActive = IsEqualGUID(*active, kXoPerformance);
+        LocalFree(active);
+        if (isActive) { err = "select another power plan before undoing XO High Performance"; return false; }
+
+        code = PowerDeleteScheme(nullptr, &kXoPerformance);
+        if (code == ERROR_SUCCESS) return true;
+        err = "could not remove the XO power plan: " + ErrText(code);
+        return false;
     }
 
     bool Engine::RestoreRegAbsent(Hive h, const std::string& key, const std::string& name, const std::string& topCreated, std::string& err)
@@ -1192,6 +1307,7 @@ namespace xo
         case Op::AppxRemove: return "Remove app package " + a.key + " (all users, deprovisioned)";
         case Op::Cmd: return a.desc + "  [" + a.key + (a.str.empty() ? "" : " " + a.str) + "]";
         case Op::PowerShell: return a.desc + "  [PowerShell]";
+        case Op::CreatePerformancePlan: return "Add the XO High Performance plan to Windows Power Options";
         case Op::ProbeWof: return "Check " + a.key + " is compressed";
         case Op::ProbeFileAbsent: return "Check " + a.key + " is gone";
         case Op::ProbeHibernate: return std::string("Check hibernation is ") + (a.num ? "on" : "off");
